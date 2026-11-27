@@ -1,6 +1,6 @@
+import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
-import { ImageViewer } from '@renderer/components/ImageViewer';
 import type { AppError } from '@shared/errors';
 import { createAppError } from '@shared/errors';
 import type { Post } from '@shared/models';
@@ -107,10 +107,7 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>每日壁纸</h1>
-          <p className={styles.subtitle}>Bing 每日壁纸 · 最近 8 天，按日期倒序</p>
-        </div>
+        <h1 className={styles.title}>每日壁纸</h1>
       </header>
 
       {actionError !== null ? (
@@ -173,7 +170,7 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
       </div>
 
       {current === undefined ? null : (
-        <ImageViewer
+        <DetailOverlay
           posts={posts}
           index={viewerIndex ?? 0}
           favorited={favoriteIds.has(current.id)}

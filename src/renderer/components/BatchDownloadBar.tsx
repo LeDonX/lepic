@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import { Button } from './ui/Button';
 import styles from './BatchDownloadBar.module.css';
 
 export interface BatchDownloadBarProps {
@@ -31,22 +32,23 @@ export function BatchDownloadBar({
     <aside className={styles.bar} aria-label="批量下载">
       <p className={styles.summary}>{summary}</p>
       <div className={styles.actions}>
-        <button type="button" className={styles.ghost} onClick={onExitSelectMode} disabled={busy}>
+        <Button size="sm" type="button" className={styles.ghost} onClick={onExitSelectMode} disabled={busy}>
           退出多选
-        </button>
+        </Button>
         {selectedCount > 0 ? (
           <>
-            <button type="button" className={styles.ghost} onClick={onClearSelection} disabled={busy}>
+            <Button size="sm" type="button" className={styles.ghost} onClick={onClearSelection} disabled={busy}>
               清除选择
-            </button>
-            <button
+            </Button>
+            <Button size="sm"
               type="button"
+              variant="primary"
               className={styles.primary}
               onClick={onDownloadSelected}
               disabled={busy}
             >
               下载选中（{selectedCount}）
-            </button>
+            </Button>
           </>
         ) : null}
       </div>

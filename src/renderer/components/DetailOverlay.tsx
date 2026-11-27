@@ -15,15 +15,17 @@ import {
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
-import type { MouseEvent, ReactElement } from 'react';
+import type { MouseEvent, PointerEvent, ReactElement } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Button } from './ui/Button';
+import { DetailInfoPanel } from './DetailInfoPanel';
+import styles from './DetailOverlay.module.css';
+import { DetailQueue } from './DetailQueue';
 import { ImageProgress } from './ImageProgress';
-import styles from './ImageViewer.module.css';
-import { InfoPanel } from './InfoPanel';
 import { ZoomLayer } from './ZoomLayer';
 
-export interface ImageViewerProps {
+export interface DetailOverlayProps {
   posts: readonly Post[];
   index: number;
   /** T-21：当前图片是否已收藏，与已看状态独立 */
@@ -55,21 +57,43 @@ function ImageLoadError({ title, message, onRetry }: ImageLoadErrorProps): React
     <div className={styles.loadError} role="alert">
       <p className={styles.loadErrorTitle}>{title}</p>
       {message !== undefined ? <p className={styles.loadErrorDetail}>{message}</p> : null}
-      <button type="button" className={styles.retryButton} onClick={onRetry}>
+      <Button size="sm" type="button" className={styles.retryButton} onClick={onRetry}>
         重试
-      </button>
+      </Button>
     </div>
   );
 }
 
+/** DR-111：信息栏 / 队列的 hover 触发区在自身矩形基础上向外延伸的距离 */
+const HOVER_ZONE_MARGIN = 24;
+
+/** DR-112：顶部返回按钮的唤出区域高度 */
+const TOP_BACK_ZONE = 96;
+
+function isPointInExpandedRect(
+  element: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+  margin: number
+): boolean {
+  if (element === null) return false;
+  const rect = element.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  return (
+    clientX >= rect.left - margin &&
+    clientX <= rect.right + margin &&
+    clientY >= rect.top - margin &&
+    clientY <= rect.bottom + margin
+  );
+}
+
 /**
- * 02 §5：查看器。DR-028 起打开即加载预览图；DR-104 起查看器只加载预览图，
- * 原图不再随打开或放大加载，只在下载时由下载队列获取；
- * DR-105 起 sample 就绪前先用结果页缩略图占位，避免首帧空白。
- * 下载（T-23）与浏览器打开（尚无 IPC 通道）留待对应任务（07 DR-024）；
- * 收藏（T-21）已接入 F 键与信息栏按钮。
+ * 02 §5 / DR-099：覆盖式详情面板。面板覆盖右侧白卡，侧栏与外壳保持可见；
+ * 打开时顶部工具栏、右侧信息栏、底部队列与左右箭头一起显示，1s 后一起淡出，
+ * 鼠标靠近任意边缘时全部重新出现；切图沿用当前显隐状态，不重新计时。
+ * DR-104 / DR-105：只加载 sample，原图仅在下载时获取，sample 就绪前用结果页缩略图占位。
  */
-export function ImageViewer({
+export function DetailOverlay({
   posts,
   index,
   favorited,
@@ -77,7 +101,7 @@ export function ImageViewer({
   onIndexChange,
   onClose,
   onTagSearch
-}: ImageViewerProps): ReactElement | null {
+}: DetailOverlayProps): ReactElement | null {
   const post = posts[index];
   const currentSite = post?.site;
   /** 关注只支持 booru 站点；第三方图库没有标签体系 */
@@ -86,7 +110,10 @@ export function ImageViewer({
   /** DR-104：查看器只加载预览图，原图仅在下载时获取 */
   const sample = useImageSnapshot(post?.sampleUrl ?? '');
   const [transform, setTransform] = useState<ViewerTransform>(resetViewerTransform);
-  const [infoOpen, setInfoOpen] = useState(true);
+  /** DR-111：队列与信息栏仅在指针靠近它们自身（外扩 24px）时显示 */
+  const [hovered, setHovered] = useState(false);
+  /** DR-112：顶部返回按钮仅在指针进入白卡上部分时显示 */
+  const [backVisible, setBackVisible] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<DownloadNotice | null>(null);
   const [downloadError, setDownloadError] = useState<{ postId: number; message: string } | null>(
     null
@@ -101,6 +128,9 @@ export function ImageViewer({
     taskId: string;
   } | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const infoZoneRef = useRef<HTMLDivElement | null>(null);
+  const queueZoneRef = useRef<HTMLDivElement | null>(null);
+  const nextButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // DR-050：切图时查询该图是否已有完成任务；异步查询避免同步 setState
   useEffect(() => {
@@ -113,9 +143,7 @@ export function ImageViewer({
           if (!active || !result.ok) return;
           const match = result.data.find(
             (task) =>
-              task.site === currentSite &&
-              task.postId === currentPostId &&
-              task.status === 'done'
+              task.site === currentSite && task.postId === currentPostId && task.status === 'done'
           );
           setDownloadedTask(
             match === undefined ? null : { postId: currentPostId, taskId: match.id }
@@ -241,11 +269,7 @@ export function ImageViewer({
         };
       });
       // DR-050：下载完成后当前图片立即切换为“打开所在文件夹”
-      if (
-        event.status === 'done' &&
-        event.site === currentSite &&
-        event.postId === currentPostId
-      ) {
+      if (event.status === 'done' && event.site === currentSite && event.postId === currentPostId) {
         setDownloadedTask({ postId: event.postId, taskId: event.taskId });
       }
     });
@@ -382,9 +406,7 @@ export function ImageViewer({
     downloadNotice !== null && downloadNotice.postId === post.id ? downloadNotice : null;
   const downloadRatio = activeDownload === null ? null : downloadProgressRatio(activeDownload);
   const downloadStatus =
-    activeDownload === null
-      ? null
-      : downloadStatusLabel(activeDownload.status, downloadRatio);
+    activeDownload === null ? null : downloadStatusLabel(activeDownload.status, downloadRatio);
   const downloadFailure =
     activeDownload?.status === 'failed'
       ? activeDownload.error
@@ -392,50 +414,87 @@ export function ImageViewer({
         ? downloadError.message
         : null;
 
+  const handleSelectIndex = (target: number): void => {
+    setTransform(resetViewerTransform());
+    onIndexChange(target);
+  };
+
   const handlePrev = (): void => {
     if (previousIndex === null) return;
-    setTransform(resetViewerTransform());
-    onIndexChange(previousIndex);
+    handleSelectIndex(previousIndex);
   };
 
   const handleNext = (): void => {
     if (nextIndex === null) return;
-    setTransform(resetViewerTransform());
-    onIndexChange(nextIndex);
+    handleSelectIndex(nextIndex);
   };
 
   const handleOverlayClick = (event: MouseEvent<HTMLDivElement>): void => {
     if (event.target === event.currentTarget) onClose();
   };
 
+  /** DR-111：指针进入信息栏或队列及其外扩热区才显示，其余区域保持隐藏 */
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+    const inInfoZone = isPointInExpandedRect(
+      infoZoneRef.current,
+      event.clientX,
+      event.clientY,
+      HOVER_ZONE_MARGIN
+    );
+    const inQueueZone =
+      !inInfoZone &&
+      isPointInExpandedRect(queueZoneRef.current, event.clientX, event.clientY, HOVER_ZONE_MARGIN);
+    // DR-114：信息栏出现后右侧箭头会左移，需把箭头自身也算进热区，避免移向箭头时面板闪退
+    const overNextButton = isPointInExpandedRect(
+      nextButtonRef.current,
+      event.clientX,
+      event.clientY,
+      0
+    );
+    setHovered(inInfoZone || inQueueZone || overNextButton);
+
+    // DR-112：指针进入白卡上部分时显示返回按钮
+    const overlayRect = event.currentTarget.getBoundingClientRect();
+    setBackVisible(event.clientY - overlayRect.top <= TOP_BACK_ZONE);
+  };
+
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="图片查看器">
+    <div
+      className={styles.overlay}
+      role="dialog"
+      aria-modal="true"
+      aria-label="图片详情"
+      data-controls={hovered ? 'shown' : 'hidden'}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => {
+        setHovered(false);
+        setBackVisible(false);
+      }}
+    >
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
-        <header className={styles.header}>
-          <span className={styles.counter}>
-            {index + 1} / {postCount}
-          </span>
-          <button
-            type="button"
-            className={styles.headerButton}
-            aria-pressed={infoOpen}
-            onClick={() => {
-              setInfoOpen((previous) => !previous);
-            }}
-          >
-            {infoOpen ? '收起信息' : '展开信息'}
-          </button>
+        <div className={styles.body} onClick={handleOverlayClick}>
           <button
             type="button"
             className={styles.closeButton}
-            aria-label="关闭查看器"
+            aria-label="关闭详情"
+            data-visible={backVisible ? 'true' : undefined}
             onClick={onClose}
           >
-            ×
+            <svg
+              className={styles.closeIcon}
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M6 6l12 12M18 6L6 18"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
-        </header>
 
-        <div className={styles.body} onClick={handleOverlayClick}>
           <button
             type="button"
             className={styles.navButton}
@@ -481,14 +540,19 @@ export function ImageViewer({
             type="button"
             className={styles.navButton}
             aria-label="下一张"
+            ref={nextButtonRef}
             disabled={nextIndex === null}
             onClick={handleNext}
           >
             ›
           </button>
 
-          {infoOpen ? (
-            <InfoPanel
+          <div ref={queueZoneRef} className={styles.queueSlot}>
+            <DetailQueue posts={posts} index={index} onSelect={handleSelectIndex} />
+          </div>
+
+          <div ref={infoZoneRef} className={styles.infoSlot}>
+            <DetailInfoPanel
               post={post}
               favorited={favorited}
               onToggleFavorite={onToggleFavorite}
@@ -504,23 +568,11 @@ export function ImageViewer({
               followedTags={followedTags}
               followPendingTag={followPendingTag}
               followError={
-                followError !== null && followError.postId === post.id
-                  ? followError.message
-                  : null
+                followError !== null && followError.postId === post.id ? followError.message : null
               }
             />
-          ) : null}
+          </div>
         </div>
-
-        <footer className={styles.hintBar}>
-          <span>{Math.round(transform.zoom * 100)}%</span>
-          <span>← → 切换</span>
-          <span>Space 复位</span>
-          <span>+ - 缩放</span>
-          <span>F 收藏</span>
-          <span>D 下载</span>
-          <span>Esc 关闭</span>
-        </footer>
       </div>
     </div>
   );

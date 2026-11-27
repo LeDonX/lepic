@@ -6,7 +6,8 @@ import { getConfigPath, readConfig } from '@main/network/hostmap';
 import { prewarmKonachan } from '@main/network/http-site';
 import { applyProxyConfig } from '@main/network/proxy';
 import { resolveWindowBounds, WINDOW_BACKGROUND_COLOR } from '@shared/constants';
-import { app, BrowserWindow, dialog, nativeTheme, screen, shell } from 'electron';
+import { IPC_CHANNELS, type WindowState } from '@shared/ipc-contract';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, shell } from 'electron';
 
 // 单实例锁必须在 ready 之前申请：拿不到锁说明已有实例在运行
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -22,6 +23,10 @@ function createMainWindow(): void {
     minWidth: bounds.minWidth,
     minHeight: bounds.minHeight,
     show: false,
+    // DR-017：完全自绘窗口，最小化 / 最大化 / 关闭按钮与面板合并（02 §14.1）
+    frame: false,
+    transparent: true,
+    backgroundMaterial: 'acrylic',
     backgroundColor: WINDOW_BACKGROUND_COLOR,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -32,6 +37,25 @@ function createMainWindow(): void {
   });
 
   mainWindow = window;
+
+  // 10 §4.3：状态变化推给渲染层；页面加载完成时补推一次，避免渲染层晚订阅拿不到初始值
+  const pushWindowState = (): void => {
+    if (window.isDestroyed() || window.webContents.isDestroyed()) return;
+    const state: WindowState = {
+      maximized: window.isMaximized(),
+      focused: window.isFocused(),
+      fullscreen: window.isFullScreen()
+    };
+    window.webContents.send(IPC_CHANNELS.windowState, state);
+  };
+  // 10 §4.3：这些事件都会改变自绘按钮的形态或可用性
+  window.on('maximize', pushWindowState);
+  window.on('unmaximize', pushWindowState);
+  window.on('focus', pushWindowState);
+  window.on('blur', pushWindowState);
+  window.on('enter-full-screen', pushWindowState);
+  window.on('leave-full-screen', pushWindowState);
+  window.webContents.on('did-finish-load', pushWindowState);
 
   window.once('ready-to-show', () => {
     window.show();
@@ -100,6 +124,8 @@ if (!hasSingleInstanceLock) {
     await applyProxyConfig(readConfig(getConfigPath()).network.proxy);
 
     app.setAppUserModelId('com.lepic.app');
+    // 10 §4.1 / DR-017：完全自绘窗口不再保留系统菜单（File / Edit / View / Window / Help）
+    Menu.setApplicationMenu(null);
     registerIpcHandlers();
     createMainWindow();
     // DR-068：主窗口先展示，随后后台完成 konachan 的 CF 验证，用户点进 konachan 时通常已就绪

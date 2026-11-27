@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 版本 | v0.1 |
-| 更新日期 | 2026-11-06 |
+| 更新日期 | 2026-11-27 |
 | 维护规则 | **每个会话开始先读本文件，结束前必须更新** |
 
 ---
@@ -128,6 +128,8 @@
 | T-63 | 期榜返回量与翻页 | done | 2026-11-06/94：实测 `popular_by_day/week/month` 固定返回 40 条且忽略 `limit`/`page`，期榜端点改为 `/post.json?tags=date:<单日或区间> order:score&limit=100&page=N`（日=单日、周=周一..周日、月=1日..月末）；同步更新单测与 02/03/06/09 文档（DR-092）；lint / typecheck / test 全绿；P-48 待窗口内验证 |
 | T-64 | 查看器只加载预览图 | done | 2026-11-07/97：查看器只加载 sample，原图不随打开或放大加载，仅在下载时由下载队列按 `fileUrl` 获取；移除原图快照、进度与失败提示（DR-104，取代 DR-103）；lint / typecheck / test 全绿；P-50 待窗口内验证 |
 | T-65 | 查看器缩略图占位 | done | 2026-11-21/98：`ZoomLayer` 新增 `previewSrc`，sample 就绪前先显示结果页 `previewUrl`，就绪后替换为 sample；三级品质为缩略图 → sample → 原图（原图仅下载）（DR-105）；lint / typecheck / test 全绿；P-51 待窗口内验证 |
+| T-66 | 每日壁纸铺满布局 | done | 2026-11-27/113：8 张 Bing 壁纸改为固定 4×2 网格，行列随窗口等分铺满内容区，图片 `object-fit: cover` 裁切填充、无留白与纵向滚动；卡片不再固定 16:9，日期 / 版权压缩为单行（DR-116）；实测 Bing 接口仅保留最近 8 天，不做整月与月份选择；lint / typecheck / test 全绿；P-56 待窗口内验证 |
+| T-67 | 原生半透明毛玻璃窗口 | blocked | 2026-11-27/114：BrowserWindow 启用透明窗口与 Windows Acrylic 材质，窗口底色设为透明；根背景清透，玻璃层使用半透明主题色与背景模糊，保留三光斑；主进程类型检查通过、538 项测试通过；全量 lint / typecheck 被仓库其他文件现存错误阻断；Windows 环境实际效果未确认，需人工验收 |
 
 ### M6 多源壁纸接入（规划）
 
@@ -149,10 +151,10 @@
 | T-39 | 应用壳层与响应式 | done | 2026-11-21/99：新增 `AppShell` / `Sidebar` / `TitleBar` / `PageCard` 与 `navigation.ts`；侧栏五项直接位于玻璃背景、展开 180 / 收起 68、标题栏右侧开关记忆（localStorage）、进入 < 1100px 自动收起、右侧白卡随侧栏联动；移除旧顶部导航与 `app-shell` 样式（DR-095）；lint / typecheck / test 全绿；P-49 待窗口内验证 |
 | T-40 | 首页工具栏 | done | 2026-11-21/100：新增 `HomeToolbar` / `SiteSelect` / `RankingTabs` / `TimeControl`，固定站点 → 搜索 → 榜单 → 时间单行不换行；时间控件常显、热门禁用，日=当天、周=日期范围（默认本周一至周日）、月=年+月；切站丢弃榜单与时间回首页；隐藏排序 / 评级 / R18 / 分辨率入口但保留能力，隐藏已看移到计数行右侧（DR-096 / DR-106）；期榜入参改为 `RankingPeriod`；lint / typecheck / test 全绿；P-52 待窗口内验证 |
 | T-41 | 跨列瀑布流网格 | done | 2026-11-21/101：新增 `shared/layout-metrics.ts`（14px / 240px / 3 跨度 / 2.4 / 520px）与 `shared/masonry.ts`（skyline、跨度 1/2/3、等比不裁切、每批 1 张 2 列卡、全景退回 1 列）；新增 `MasonryGrid`（可视纵向区间虚拟化、追加不重排、列数变化按首张可见卡保持滚动、距底 300px 加载），首页结果区接入；`PostCard` 新增 `fill` 由槽位定高、信息条浮底；收藏页暂留 `PostGrid`（T-44）；DR-107；lint / typecheck / test 全绿；P-53 待窗口内验证 |
-| T-42 | 卡片交互与 hover 浮层 | todo | 纯图片卡、宽 × 高 / 画师浮层、角标与多选保留（DR-098）；依赖 T-41 |
-| T-43 | 覆盖式详情 | todo | 页面内覆盖、1s 自动隐藏、边缘唤出、缩略图占位（DR-099）；依赖 T-42 |
-| T-44 | 其余页与空错态 | todo | 五页白卡统一、简化插画、联想 / 历史新样式（DR-100）；依赖 T-39 |
-| T-45 | 收尾与文档同步 | todo | token / 组件清单回写、09 用例、lint/typecheck/test（DR-101）；依赖 T-43、T-44 |
+| T-42 | 卡片交互与 hover 浮层 | done | 2026-11-27/102：`PostCard` 改纯图片，新增 `HoverMeta`（宽 × 高 + 首个画师、不显示站点）与 `shared/hover-meta` 纯函数；已看 / 收藏 / 角标 / 多选 / 右键不变，计数行固定 12px（DR-098 / DR-108）；lint / typecheck / test 全绿；P-54 待窗口内验证 |
+| T-43 | 覆盖式详情 | done | 2026-11-27/103 ~ 110：`ImageViewer` 重构为 `DetailOverlay` / `DetailInfoPanel` / `DetailQueue`，白卡内绝对覆盖（DR-099）；图片居中、信息栏覆盖图片、队列水平居中（DR-109）；移除顶部信息条、队列与信息栏仅靠近控件本体时显示（DR-110 / DR-111）；顶部居中液态玻璃 `×`（DR-112 / DR-113）；右侧箭头避让（DR-114）；信息面板收窄为 260px、低频信息进二级菜单、操作移右下（DR-115）；lint / typecheck / test 全绿（538 条），build 通过；P-55 待窗口内验证 |
+| T-44 | 其余页与空错态 | done | 2026-11-27/111：五页统一「玻璃背景 + 单张白卡」（`PageCard` 已覆盖，补齐页标题 24px、页脚间距与每日卡圆角 / hover）；`EmptyState` / `ErrorState` 增加内联 SVG 简化插画（不引外链）；标签联想与搜索历史改圆角浮层 + 强调色 hover；首页确认无大标题（DR-100）；lint / typecheck / test 全绿；P-49 待人工验证 |
+| T-45 | 收尾与文档同步 | done · 2026-11-27/112 | 02 §12 / §14 token 与组件清单按实现回写（字号 / 间距 / 圆角 / 光斑 / 底色、补 `PostGrid` / `ImageProgress` / `DiagnosticsPanel`）；09 新增 §3.9 TC-54~TC-60 与 §4 M7 人工验收；lint / typecheck / test 全绿（DR-101） |
 
 ---
 
@@ -160,12 +162,22 @@
 
 | ID | 决策 | 理由 | 影响 |
 |---|---|---|---|
+| DR-117 | T-67 使用透明 BrowserWindow、透明首帧底色与 Windows Acrylic 材质；根背景透明，GlassBackground 使用 22% 主题底色及背景模糊，保留光斑 | 用户要求窗口背景呈现半透明毛玻璃；原不透明底色遮挡了窗口背后的内容 | main/index.ts、shared/constants.ts、styles/index.css、GlassBackground.module.css；P-57 待重启后人工验证；实际桌面模糊尚未验证 |
+| DR-116 | 每日壁纸不实现「最近一个月 + 月份选择」：实测 Bing `HPImageArchive.aspx` 的 `n` 上限为 8（`n=31` 仍返回 8 张）、`idx≥8` 反复返回同一批最旧 8 天，官方接口只保留最近 8 天，无法取整月。改为布局调整：8 张卡片固定 4×2 网格，`grid-template-rows` 与列均为 `1fr`，网格 `flex: 1` 随窗口等分铺满内容区；卡片改为纵向 flex、图片区 `flex: 1` + `object-fit: cover` 裁切填充，取消固定 16:9 与内容区滚动；版权文案压缩为单行，最小 800×560 窗口不溢出 | 用户确认「那就算了」，只要求 8 张壁纸按窗口大小铺满、不留空白；8 张图与任意窗口比例无法同时「等比例 + 无留白」，只能接受按格裁切；固定 4×2 是 8 张图唯一能整除且不留空格的行列组合 | `src/renderer/pages/DailyPage.module.css`（`.content` / `.grid` / `.card` / `.cardOpen` / `.cardImage` / `.cardMeta` / `.cardCopyright`）；02 §1 / §14.1 / §15；无逻辑、IPC、适配器改动；P-56 |
 | DR-106 | T-40 实现细节：期榜入参合并为 `RankingPeriod` 判别联合（`popular` / `day+date` / `week+range` / `month+date`），周榜由界面区间直接生成 `date:<开始>..<结束>`，起止同日沿用单日写法；切类默认当期（当天 / 本周一至周日 / 当月），DR-091 的「上一个完整周期」与周数下拉作废；工具栏四项在任何状态（含已提交关键词）都常显，点击榜单类型或时间控件即回到该榜单视图并保留搜索框文本（回车才重新搜索）；隐藏已看开关移到计数行右侧，排序 / 评级 / R18 / 最小分辨率不进入工具栏（`resolutionFilter` 能力与 `queryWithResolution` 保留）；首页移除大标题，计数行改 12px 小字 | 新设计（02 §2.1 / §4）要求工具栏稳定、时间控件不得隐藏，控件显隐会让四项顺序与位置跳动；DR-088「提交关键词后隐藏榜单控件」与「周数下拉 / 默认上一个完整周期」在新设计下无法同时成立。周榜允许任意起止日期，必须由界面传入区间而不是从单日反推 ISO 周；把榜单点击定义为回到榜单视图，避免控件状态与结果区不一致，同时沿用「切站保留搜索框文本但不自动重搜」的既有语义 | `src/shared/rankings.ts`（`RankingPeriod` / `RankingRange` / `defaultRankingPeriod` / `weekRangeOf` / `sameRankingPeriod` / `compareRankingDates`，移除 `defaultRankingDate`）、`src/shared/ipc-contract.ts`（`PostsRankingsInput.period`）、`src/main/ipc/rankings-input.ts`（判别联合 zod + 区间校验）、`src/main/sites/{types,moebooru}.ts`、`src/main/ipc/handlers/posts-rankings.ts`；新增 `components/{HomeToolbar,SiteSelect,RankingTabs,TimeControl}.tsx` + 模块样式、`pages/SearchPage.module.css`；`SearchPage` 重写工具栏与计数行；02 §2.1 / §4 / §14.1 / §15、03 §5 / §7、06 §5、09 用例口径同步；P-52 |
 | DR-093 | 视觉基调改为「亮色玻璃壳层 + 右侧不透明白卡」：侧栏直接位于背景上、无独立卡片、无搜索项；明暗双主题但本期只实现亮色，暗色入口置灰标「即将支持」；亮色提供两套底色预设（设计稿粉紫蓝渐变 / 中性白灰 `#fdfbfb → #ebedee`），可一键切换并持久化 | 用户按新设计图确定视觉基准（`design/设计方案.md` + `主界面功能项.png`），并要求先做亮色；两套底色用于适配不同壁纸内容（粉紫较活泼、中性白灰更克制） | `styles/tokens.css`、`shared/theme.ts`、新增 `AppShell` / `GlassBackground` / `PageCard`；02 §1 / §12 / §14.2；旧 `nativeTheme.themeSource='dark'` 改为亮色默认；暗色 token 保留但不可选 |
 | DR-094 | 背景光斑直接复用 fund-tracker 登录页参数：3 个光斑 550 / 600 / 500px、`blur(100px)`、`opacity .7`、橘 / 蓝 / 粉、周期 16 / 20 / 14s，只动 `transform`；`prefers-reduced-motion` 下停用动画 | 用户明确要求照搬该实现；只动 transform 可避免每帧重算模糊，保证滚动不掉帧 | `GlassBackground` 组件与 `*.module.css`；02 §12 / §14.2；不新增依赖、不使用外链图片 |
 | DR-095 | 外壳：侧栏五项（首页 / 每日壁纸 / 收藏 / 下载 / 设置）、展开 180px / 收起 64–76px、展开收起按钮在标题栏右侧并记忆状态、窗口 < 1100px 自动收起；右侧白卡随侧栏宽度联动；标题栏 42px；窗口默认 1080×720、最小 800×560 不变 | 设计稿要求菜单融入背景层且不覆盖内容卡片；现有窗口尺寸已被 P-42 验证，本次不改 | `AppShell` / `Sidebar` / `TitleBar` / `PageCard`；替换 `App.tsx` 顶部五页导航；02 §1 |
 | DR-096 | 首页工具栏固定为「站点下拉 → 标签搜索 → 热门 / 日 / 周 / 月 → 时间控件」，永远单行不换行；时间控件始终显示，热门时禁用、日榜为日期（默认当天）、周榜为日期范围、月榜为年 + 月；切站不保留榜单类型与时间、直接回新站点首页；排序 / 评级 / R18 / 最小分辨率不进入工具栏，能力与代码保留（覆盖 DR-091 的默认上一个完整周期与周数选择，覆盖 DR-088 的切站保留榜单） | 新设计与用户确认：工具栏必须稳定、时间控件不得隐藏；周榜日期范围与月榜年月更直观；排序 / 评级 / R18 / 分辨率属于低频项，避免挤占单行空间 | `SearchPage` 工具条重写为新 `HomeToolbar`；`src/shared/rankings.ts` 周榜改区间入参（ISO 周辅助保留）；02 §2.1 / §4；DR-091 的默认期与周数下拉作废，DR-092 的 `date:` 查询不变 |
 | DR-107 | T-41 瀑布流实现细节：列数取 `clamp(3, floor((W + G) / (240 + G)), 6)`、基准列宽 `(W − (列数−1)×G) / 列数`（等分到网格边缘）；全景图（宽高比 ≥ 2.4）放不下 3 列时**退回 1 列**、不降级成 2 列，也不占用 2 列名额；2 列卡取每批**第一张**满足「提升后高度 ≤ `min(可视高×60%, 520px)`」的卡片，不再额外加宽高比门槛（高度上限已隐含比例要求）；批次边界由 `MasonryGrid` 维护（列表追加视为新批次，列表被替换或过滤变短则从 0 重算）；瀑布流卡片用 `post-card--fill` 由外层槽位给定宽高、图片按原比例铺满，信息条暂时浮在底部且不占高度，T-42 再改为 hover 浮层；列数变化时整体重算并按「首张可见卡」恢复滚动位置；`FavoritesPage` 仍用 `PostGrid`，收藏时间轴由 T-44 处理 | 02 §2.2 只给出结果约束，未规定 2 列卡的挑选顺序与 3 列失败后的降级路径；「退回 1 列」是文档明写的行为，不能自行降级为 2 列；卡片若保留 40px 信息条在流内，槽位高度将无法等于 `宽 ÷ 原图比例`，必然裁切或留白，因此 T-41 先让信息条脱离文档流，T-42 再补 hover 语义 | `src/shared/layout-metrics.ts`、`src/shared/masonry.ts`、`src/renderer/components/MasonryGrid.tsx`、`PostCard`（新增 `fill`）、`styles/index.css`、`tests/unit/masonry.test.ts`；02 §2.2；P-49 / P-53 |
+| DR-108 | T-42 实现细节：`PostCard` 删除常显信息条、rating 色点与评分，卡片只保留缩略图；新增 `shared/hover-meta.ts#postHoverMeta` 生成尺寸文案（`1920 × 1080`，宽高间保留空格）与首个 `type=artist` 标签名，无画师时只显示尺寸；`HoverMeta` 绝对定位在图片底部渐变上、`pointer-events: none`，仅在 `.post-card:hover` / `:focus-within` 时淡入；多选态仍显示该浮层（仅信息展示，不属于 DR-048 要隐藏的收藏 / 角标 / 勾选控件）；收藏页 `PostGrid` 因共用 `PostCard` 同步变为纯图片卡；结果计数行由 11px 固定为 12px | DR-098 与 02 §2.2 / §6.2 要求卡片无信息条、尺寸与画师按需查看；浮层必须覆盖图片、不占卡片高度，才能保持瀑布流槽位尺寸与滚动稳定性；尺寸与画师挑选是纯逻辑，抽到 `shared` 便于单测 | `src/shared/hover-meta.ts`、`src/renderer/components/HoverMeta.tsx` + `.module.css`、`src/renderer/components/PostCard.tsx`、`src/renderer/styles/index.css`（移除 `.post-card__meta*` / `.post-card__rating*`）、`src/renderer/pages/SearchPage.module.css`、`tests/unit/hover-meta.test.ts`；02 §2.2 / §6.2；P-54 |
+| DR-109 | T-43 详情布局修正：图片画布改为绝对铺满白卡并按水平 / 垂直居中；底部图片队列改为 `left: 50%` + `translateX(-50%)` 水平居中；右侧信息栏改为 `position: absolute` 覆盖在图片右侧上方，不再作为 flex 列挤压图片；顶部工具栏与左右箭头改为绝对定位浮层；边缘唤出热区由 48px 扩大到 120px | 用户实测反馈：图片因右侧信息栏与箭头占位而偏左，队列贴左下、边缘触发区太窄。信息栏覆盖图片后，图片以整块白卡为基准居中；扩大热区降低唤出难度 | `src/renderer/components/DetailOverlay.module.css`、`src/shared/viewer.ts#DETAIL_EDGE_HOTZONE`；02 §5.0 / §5.2；P-55 |
+| DR-110 | T-43 详情交互修正：移除顶部信息条（计数 / 缩放值 / 关闭按钮），关闭仅保留 Esc 与点击遮罩区域；底部图片队列与右侧信息栏改为仅鼠标悬停详情区域时显示，指针移出即隐藏，不再使用 1s 计时与边缘热区唤出；左右箭头保持常显；随之删除 `DETAIL_CONTROLS_HIDE_MS` / `DETAIL_EDGE_HOTZONE` / `isNearDetailEdge` 及 4 条单测 | 用户反馈顶部信息条不需要，队列与详情应只在 hover 时出现；hover 语义比边缘热区更直接，移除计时与热区后逻辑更简单，也避免了打开后 1s 内控件干扰图片浏览 | `src/renderer/components/DetailOverlay.tsx`、`DetailOverlay.module.css`、`src/shared/viewer.ts`、`tests/unit/viewer.test.ts`；02 §5.0 / §5.2；P-55 |
+| DR-111 | T-43 hover 触发区收窄：显隐条件由「整块白卡 hover」改为「指针进入右侧信息栏或底部队列本体外扩 24px 的矩形」；新增 `infoSlot` / `queueSlot` 槽位承载定位与 ref，供 `getBoundingClientRect` 命中检测；两个区域任一命中时信息栏与队列一起显示，移出热区立即隐藏；控件隐藏态仍保留布局尺寸用于命中，但不拦截指针 | 用户反馈整块白卡触发范围过大，鼠标在图片上移动就会弹出面板，期望只在控件附近触发；用矩形外扩而非真实占位层，既不阻断图片拖动，也提供少量容错 | `src/renderer/components/DetailOverlay.tsx`、`DetailOverlay.module.css`；02 §5.0 / §5.2；P-55 |
+| DR-112 | T-43 顶部返回按钮：白卡顶部居中新增 36px 圆形返回按钮（`aria-label="返回"`），指针进入白卡顶部约 96px 区域时淡入，移出即隐藏；点击调用 `onClose` 退出详情；按钮绝对定位 `z-index: 30`，隐藏态 `pointer-events: none` 不拦截图片操作 | 用户要求提供明确的退出入口，避免只能依靠 Esc 或点击遮罩；放在顶部中间符合常见看图器习惯，且不影响图片居中 | `src/renderer/components/DetailOverlay.tsx`、`DetailOverlay.module.css`；02 §5.0 / §5.2；P-55 |
+| DR-113 | T-43 顶部按钮改为液态玻璃关闭按钮：内容由 `←` 改为 SVG `×`（22px、圆头描边），按钮尺寸 36 → 48px；样式改为半透明渐变 + 18px 背景模糊 + 180% 饱和 + 内高光 + 深色外轮廓与投影，hover 放大 1.06；显隐仍为指针进入顶部约 96px 区域出现、点击退出 | 用户反馈原按钮图标过小、样式不佳，且大量图片为白底时按钮容易看不见；液态玻璃叠加 1px 深色轮廓与投影，保证亮暗背景都有对比，X 号比返回箭头更符合「退出详情」语义 | `src/renderer/components/DetailOverlay.tsx`、`DetailOverlay.module.css`；02 §5.0；P-55 |
+| DR-114 | T-43 信息栏遮挡右侧翻页按钮：信息栏显示时右侧箭头左移到 `right: calc(340px + 8px)`，并给 `right` 增加过渡；hover 命中新增右侧箭头自身矩形，避免指针移向箭头时面板收缩导致箭头回弹 | 用户反馈信息栏把下一页按钮挡住；直接抬高 z-index 会让箭头压住面板内容，左移方案保证箭头完整可见、不与面板内容重叠且可点击 | `src/renderer/components/DetailOverlay.tsx`、`DetailOverlay.module.css`；02 §5.2；P-55 |
+| DR-115 | T-43 信息面板重设计：宽度 340 → 260px（`--detail-info-width`），常驻仅尺寸、文件大小与标签；评分 / 分级 / 上传时间 / 来源收进「更多信息」弹层；收藏、打开文件夹与下载固定在面板右下，格式菜单改为向上展开；下载进度 / 错误显示在按钮上方；右侧箭头让位距离改用同一宽度变量 | 用户反馈信息栏占位过大，除分辨率 / 大小 / 标签外很少使用；紧凑布局减少对图片的遮挡，高频操作固定在右下更易触达，低频元信息收进二级菜单 | `src/renderer/components/DetailInfoPanel.tsx`、`DetailOverlay.module.css`；02 §5.2；P-55 |
 | DR-097 | 结果网格改为纵向跨列瀑布流：基准列宽随容器等分（`clamp(3, floor((W+G)/(240+G)), 6)` 列）、卡片跨度 1/2/3、`宽 = 跨度×基准列宽+(跨度-1)×G`、`高 = 宽 ÷ 原图宽高比`；按结果顺序放入最矮的连续列组（skyline、同高取最左），列底允许参差；每批最多 1 张 2 列卡，3 列仅宽高比 ≥ 2.4 的全景且提升后高度 ≤ `min(内容区可视高×60%, 520px)`；1 列卡不限高；间距统一 14px、卡片之间与网格边缘一致，不裁切、不拉伸、不补白；旧卡固定、新批次只填最矮列、距底 300px 加载；虚拟化按可视纵向区间渲染 | 用户选定 Pinterest 式纵向瀑布流，并要求「卡片不能有留白、间隙与全局图片一致」；列底参差是顺序优先与不裁切、不限高共同作用的必然结果，强行对齐只能靠裁切/拉伸/补白，均被用户否决 | 新增 `MasonryGrid` 取代 `PostGrid` 行虚拟化；`shared/layout-metrics.ts` 新增 masonry token；02 §2.2 / §12 / §14.2；`@tanstack/react-virtual` 仅保留给列表页；P-49 人工验收 |
 | DR-098 | 卡片改为纯图片：无信息条、无内边距、无文字留白；左上 ★ 常显，右上角标与多选勾选框 hover / focus-within 显示，已看仅变暗；hover 浮层显示「宽 × 高」，存在 `type=artist` 标签时追加首个画师，不显示站点名 | 设计稿要求「不显示多余文字说明」，尺寸信息改为按需查看；去掉信息条后卡片高度完全由图片比例决定，符合瀑布流排布 | `PostCard` / `HoverMeta`；02 §2.2 / §6.2；评分 / 分辨率不再常显，rating 由设置页 R18 过滤与详情信息面板承载；角标 / 多选 / 右键规则不变 |
 | DR-099 | 详情改为页面内覆盖面板：侧栏与外壳仍在，覆盖右侧白卡；打开时顶部工具栏、右侧信息栏、底部队列与左右箭头一起显示，1s 后一起淡出；鼠标靠近任意边缘全部出现；切图沿用当前显隐状态、不重新计时；图片先用结果页缩略图占位，再换更清晰的 sample（原图仍只在下载时获取，DR-104 / DR-105） | 用户确认覆盖式与自动隐藏；一起显隐可避免元素错位，切图不重新计时避免连续浏览时反复闪出 | `ImageViewer` 重构为 `DetailOverlay` + `DetailInfoPanel` + `DetailQueue`；02 §5.0；缩放 / 拖动 / 下载格式 / 收藏 / 关注 / 已下载态与快捷键全部保留 |
@@ -324,7 +336,9 @@
 | P-39 | Bing 每日壁纸接口与地区参数需人工确认 | `mkt=zh-CN` 的标题/版权文案、`urlbase` 拼接的 1920x1080 与 UHD 变体可用性、8 天历史顺序、Bing 图片是否存在防盗链均需真实网络验证。**进度（会话 81）**：适配器与 `daily:list`、每日壁纸页已完成（DR-076），待真实网络验证 | 本地桌面 `pnpm dev`：① 打开「每日壁纸」确认 8 张卡片与日期倒序；② 核对图片与版权文案；③ 下载一张确认 1920x1080 落盘；④ 断网后确认错误卡片可重试；⑤ 1024 宽窗口确认导航与网格不溢出 | T-52 |
 | P-49 | T-38 ~ T-44 新设计外壳与网格需窗口内验收 | 亮色两套底色切换与持久化、3 个光斑动画与静止偏好、侧栏无卡片且 < 1100px 自动收起、白卡联动；工具栏四种榜单不重排、热门时间控件禁用但占位、800 宽不隐藏控件且无横向滚动；瀑布流跨度 1/2/3、等比不裁切、卡内无留白、间距一致、列底参差、大卡提升上限、追加不重排、1000 项滚动无白屏；hover 浮层宽 × 高与画师、不显示站点；详情 1s 自动隐藏、边缘唤出、切图不重新计时；五页白卡与空/错态风格统一 | 本地桌面 `pnpm dev`：① 首页切换两套底色并重启确认保留；② 拖宽/缩窄窗口跨 1100px 观察侧栏收起与白卡联动；③ 依次切热门/日/周/月并改时间，确认工具栏不位移、热门不可点；④ 滚动结果区检查卡片宽度为列宽整数倍、无裁切与卡内空白，滚动到追加批次确认旧卡不跳；⑤ 悬停卡片看浮层内容与位置；⑥ 点开详情等待 1s 确认控件一起淡出，移动鼠标到四边/四角确认一起出现，按 ←/→ 确认显隐保持；⑦ 逐页检查每日壁纸/收藏/下载/设置的白卡与空态；⑧ 800×560 下重复 ③④ | T-38 ~ T-44 / DR-093 ~ DR-100 |
 | P-52 | T-40 首页工具栏需窗口内验收 | 工具栏四项顺序固定、始终单行、任何状态不重排；时间控件常显，热门禁用并显示当天且尺寸不变；日=日期（默认当天）、周=两个日期范围（默认本周一至周日，开始不得晚于结束）、月=年+月（不可选未来）；切站后榜单回到热门、时间回到当天并回新站点首页；提交关键词后工具栏不消失，点榜单/时间回到榜单视图且搜索框文本保留；排序 / 评级 / R18 / 分辨率入口不出现；隐藏已看在计数行右侧；wallhaven 四项常显但日/周/月禁用；800 宽压缩不隐藏、无横向滚动 | 本地桌面 `pnpm dev`：① 启动确认热门选中、时间显示当天且不可点；② 依次切日/周/月，确认控件形态切换但工具栏整体不位移；③ 周榜把开始改到结束之后，确认自动纠正且请求区间正确；④ 月榜选年份后月份上限随当年收缩；⑤ 提交 `hatsune` 后切榜单，确认回到榜单视图且搜索框仍有文本，回车可再搜；⑥ 切 konachan → wallhaven，确认榜单重置为热门、wallhaven 日/周/月置灰；⑦ 800×560 下确认四项都在、无横向滚动条；⑧ 确认页面上无排序/评级/R18/分辨率控件，隐藏已看在计数行右端 | T-40 / DR-096 / DR-106 |
-| P-53 | T-41 跨列瀑布流需窗口内验收 | 结果区为纵向瀑布流：列宽随窗口等分（800 宽 3 列、1080 宽约 4 列、1600 宽约 5 列），卡片宽度等于列宽整数倍 + 跨距，高度等于宽度 ÷ 原图比例（不裁切、不拉伸、卡内无留白）；列底参差但卡片之间与网格边缘间隙一致为 14px；每批最多 1 张 2 列卡，3 列卡只出现在全景图上；追加分页时旧卡不移动；滚动到 1000 项附近无白屏、无重复；拖宽/缩窄窗口跨列数变化后布局整体重算、滚动位置仍在原图片附近；距底 300px 触发加载且加载槽不改变滚动高度 | 本地桌面 `pnpm dev`：① 首页滚动检查卡片间距与列底参差，确认没有裁切或卡内空白；② 悬停查看信息条浮在图片底部、不占卡片高度；③ 找一张全景图确认独占 3 列（窄窗口下应退回 1 列）；④ 连续滚动加载 ≥ 10 页，确认旧卡不跳动、无重复图片、无白屏；⑤ 从 800 宽拖到 1600 宽再拖回，确认列数与卡片尺寸重算、滚动位置不跳飞；⑥ 一直滚到底确认加载提示出现且不抖动 | T-41 / DR-097 / DR-107 |
+| P-54 | T-42 卡片交互与 hover 浮层需窗口内验收 | 卡片应为纯图片（无底部信息条、无 rating 色点与评分、无卡内留白）；悬停 / 键盘聚焦时底部渐变浮层显示「宽 × 高」，有画师标签时右侧显示首个画师名，不显示站点名；浮层不改变卡片尺寸与网格布局、不拦截点击；左上已收藏 ★ 常显、未收藏 ☆ 仅悬停出现，右上状态角标与多选勾选框仅悬停 / focus 显示；已看仅变暗且悬停恢复；收藏页共用 `PostCard` 后纯图片卡不破版；结果计数行为 12px 小字 | 本地桌面 `pnpm dev`：① 首页悬停任意卡片，确认浮层出现且内容为尺寸（有画师时追加画师），移开后消失且卡片位置不动；② 用 Tab 聚焦卡片确认浮层同样出现；③ 确认卡片静止时无评分 / rating 色点 / 信息条，已收藏 ★ 常显、未收藏只剩图；④ 打开一张已看图片后返回，确认已看卡变暗、悬停恢复；⑤ 右键进入多选，确认点击卡片只切换选中、勾选框出现且浮层仍不遮挡勾选；⑥ 进入收藏页确认卡片为纯图片、无 40px 信息条且布局正常；⑦ 确认结果计数行为 12px，滚动触底时加载槽不抖动 | T-42 / DR-098 / DR-108 |
+| P-55 | T-43 覆盖式详情需窗口内验收 | 详情改为白卡内覆盖（侧栏、标题栏与玻璃背景仍在），不再全屏遮罩；图片以整块白卡为基准水平、垂直居中；无顶部信息条；白卡顶部居中 48px 液态玻璃 `×` 关闭按钮在指针进入顶部约 96px 区域时出现、移出隐藏、点击退出详情，白底图片上仍清晰可见；右侧 260px 紧凑信息栏（常驻尺寸 / 大小 / 标签，「更多信息」为二级菜单，收藏与下载固定在右下）、底部缩略图队列水平居中，两者仅在鼠标靠近控件本体（外扩约 24px）时显示、移出热区立即隐藏，鼠标在图片中部移动不弹出；信息栏显示时右侧翻页箭头左移到信息栏左侧，保持完整可见可点击；左右箭头常显；←/→ 或点击队列切图时保持当前显隐状态；图片仍先显示结果页缩略图再换成 sample，原图只在下载时获取；缩放拖动、下载格式菜单、收藏、关注标签、已下载态与快捷键无回归；点队列缩略图可切到对应图片且当前项描边 | 本地桌面 `pnpm dev`：① 首页点开一张图，确认顶部没有信息条、图片在图片区正中，且初始不显示信息栏与队列，也不显示关闭按钮；把鼠标移到顶部中央确认出现 48px 液态玻璃 `×` 按钮（白底图片上也清晰），点击可退出详情；再次打开后继续后续步骤；② 鼠标在图片中部移动，确认信息栏与队列不出现；③ 将鼠标移到右侧信息栏区域，确认信息栏与队列一起出现，且右侧翻页箭头完整可见、未被信息栏遮挡；④ 点击右侧箭头确认可翻到下一张且面板不闪退；⑤ 移出控件约 24px 以外，确认立即隐藏；⑥ 将鼠标移到下方队列附近，确认两者再次出现，且队列可点击切图；⑦ 左右箭头是否常显、可点击；⑧ 用 ←/→ 连续切图，确认显隐状态保持且不会重新闪出；⑨ 点右下收藏、打开文件夹、下载与格式菜单，并打开「更多信息」确认评分 / 分级 / 上传时间 / 来源，确认关注标签行为不变；⑩ 打开已下载图片确认显示「打开所在文件夹 / 重新下载」；⑪ Esc 关闭回到网格，滚动位置不变；⑫ 在收藏页、每日壁纸、关注动态内重复 ①③⑪ 确认覆盖层不越出白卡 | T-43 / DR-099 / DR-109 / DR-110 / DR-111 / DR-112 / DR-113 / DR-114 |
+| P-56 | T-66 每日壁纸铺满布局需窗口内验收 | 8 张卡片应固定 4×2 铺满白卡内容区，宽高随窗口等分；图片按格裁切填充、下方无空白、无纵向滚动条；1080×720 与 800×560（侧栏自动收起）下日期与版权单行显示、不溢出；打开详情、切图与下载无回归 | 本地桌面 `pnpm dev`：① 打开每日壁纸确认 8 张卡片占满内容区、下方无空白；② 拉伸 / 缩小窗口确认卡片随窗口等分缩放、不出现滚动条；③ 800×560 下确认日期与版权不溢出、按钮悬停与打开详情正常；④ 1080×720 下核对裁切比例可接受；⑤ 打开详情左右切图与下载一张确认无回归 | T-66 / DR-116 |
 
 ---
 
@@ -1254,17 +1268,134 @@
 - 遗留: P-53 待窗口内验证（列宽等分、无裁切与卡内留白、14px 统一间距、全景 3 列、追加不跳动、1000 项无白屏、跨列数变化滚动位置、加载槽不抖动）；P-49 的瀑布流项随 P-53 一并复验；T-42 将把信息条改成 hover 浮层
 - 下一步: T-42 卡片交互与 hover 浮层（DR-098）
 
+### 2026-11-27 会话 102（T-42）
+
+- 任务: T-42 卡片交互与 hover 浮层（M7，DR-098 / DR-108）
+- 改动文件: 新增 `src/shared/hover-meta.ts`（`postHoverMeta` 尺寸 + 首个画师）、`src/renderer/components/HoverMeta.tsx` + `HoverMeta.module.css`、`tests/unit/hover-meta.test.ts`（4 条）；`src/renderer/components/PostCard.tsx`（删除常显信息条 / rating / 评分，图片内嵌 `HoverMeta`）；`src/renderer/styles/index.css`（移除 `.post-card__meta` / `.post-card__meta-end` / `.post-card__rating*` / `.post-card--fill .post-card__meta`）；`src/renderer/pages/SearchPage.module.css`（计数行 11px → 12px）；文档 07 §2 / §3 / §4 / §5 / §6
+- 决策: 新增 DR-108——尺寸文案为 `1920 × 1080`（宽高间空格），画师取首个 `type=artist` 标签原文，无画师时只显示尺寸；浮层绝对定位在图片底部渐变上、`pointer-events: none`，仅 hover / focus-within 淡入，不占卡片高度；多选态仍显示浮层（仅信息，不属于 DR-048 隐藏项）；收藏页共用 `PostCard` 同步为纯图片卡，时间轴与页壳归 T-44
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过（新增 hover-meta 4 条：尺寸格式、首个画师、无画师、空标签）；`pnpm build` 通过（CSS Modules `:global(.post-card)` 悬停规则正常编译）
+- 遗留: P-54 待窗口内验证（浮层内容与位置、不改变布局、纯图片卡、★/☆ 与角标显隐、已看变暗恢复、多选与右键、收藏页纯图片卡不破版、计数 12px、加载槽不抖动）；P-49 的 hover 浮层项随 P-54 一并复验
+- 下一步: T-43 覆盖式详情（DR-099）
+
+### 2026-11-27 会话 103（T-43）
+
+- 任务: T-43 覆盖式详情（M7，DR-099）
+- 改动文件: 新增 `src/renderer/components/DetailOverlay.tsx` / `DetailInfoPanel.tsx` / `DetailQueue.tsx` / `DetailOverlay.module.css`（取代 `ImageViewer.tsx` / `InfoPanel.tsx` / `ImageViewer.module.css`，已删除旧文件）；`src/renderer/components/ZoomLayer.tsx`、`TagList.tsx`（样式模块引用改名）；`src/renderer/components/PageCard.module.css`（`position: relative` 作为覆盖定位锚点）；`src/renderer/pages/SearchPage.tsx`、`FavoritesPage.tsx`、`DailyPage.tsx`、`src/renderer/components/FollowsPanel.tsx`（导入与组件名切换）；`src/shared/viewer.ts`（新增 `DETAIL_CONTROLS_HIDE_MS` / `DETAIL_EDGE_HOTZONE` / `isNearDetailEdge`）；`tests/unit/viewer.test.ts`（+4 条）；文档 03 §文件树、07 §2 / §4 / §5 / §6
+- 决策: 覆盖层由 `position: fixed` 全屏模态改为 `position: absolute` 覆盖 `PageCard` 白卡，侧栏与标题栏保持可见；顶部工具栏、信息栏、队列与箭头统一受 `data-controls` 控制，避免各自显隐导致错位；打开时无条件 1s 计时后整体淡出，指针进入四边/四角 48px 热区立即显示并取消计时，离开热区 1s 后再淡出；计时 effect 不依赖 `index`，切图不重新计时；信息栏移除「收起信息」开关（02 §5.2 已规定随面板自动隐藏）；新增底部 `DetailQueue` 只渲染当前索引前后各 4 张缩略图，点击切图并复位缩放；遮罩层保留 `Esc` / 方向键 / Space / ± / F / D 快捷键与下载、收藏、关注全部逻辑；缩略图 → sample 的三级品质不变（DR-104 / DR-105）
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 542 条全部通过（新增 4 条：四边四角热区、面板中部不唤出、自定义热区与非法输入、1s 常量）；`pnpm build` 通过（CSS Modules 与覆盖层样式正常编译）
+- 遗留: P-55 待窗口内验证（白卡内覆盖、1s 一起淡出、边缘/四角唤出、切图不重新计时、队列切图、下载/收藏/关注无回归、Esc 回网格、收藏/每日/关注页覆盖范围）；P-49 的详情项随 P-55 复验
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 104（T-43 修正）
+
+- 任务: T-43 覆盖式详情布局修正（DR-109）
+- 改动文件: `src/renderer/components/DetailOverlay.module.css`（画布 `absolute inset:0`、信息栏绝对定位覆盖图片右侧、队列 `left:50%` + `translateX(-50%)`、工具栏与箭头浮层化）；`src/shared/viewer.ts`（`DETAIL_EDGE_HOTZONE` 48 → 120）；文档 02 §5.0 / §5.2、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-109——详情图片以整块白卡为基准水平垂直居中；右侧信息栏、顶部工具栏、左右箭头与底部队列全部改为覆盖在图片上层的绝对定位控件，不再占据 flex 空间；边缘唤出热区扩大到 120px，降低触发难度。显隐状态、1s 计时、切图不重新计时与快捷键逻辑不变
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 542 条全部通过
+- 遗留: P-55 待窗口内验证（图片居中、队列居中、信息栏覆盖图片、120px 热区、显隐与快捷键无回归）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 105（T-43 交互修正）
+
+- 任务: T-43 覆盖式详情交互修正（DR-110）
+- 改动文件: `src/renderer/components/DetailOverlay.tsx`（删除顶部 header 与计时/热区逻辑，改为 hover 状态控制 `data-controls`）；`DetailOverlay.module.css`（删除 header / counter / zoomBadge / closeButton 样式，显隐选择器只保留信息栏与队列）；`src/shared/viewer.ts`（删除 `DETAIL_CONTROLS_HIDE_MS` / `DETAIL_EDGE_HOTZONE` / `isNearDetailEdge`）；`tests/unit/viewer.test.ts`（移除对应 4 条）；文档 02 §5.0 / §5.2、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-110——详情不再显示顶部信息条，关闭仅保留 Esc 与点击遮罩；右侧信息栏与底部队列只在鼠标悬停详情区域（整块白卡）时显示，指针移出立即隐藏；左右箭头保持常显；移除 1s 自动隐藏与 120px 边缘热区逻辑，避免残留死代码
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过
+- 遗留: P-55 待窗口内验证（无顶部条、hover 显示/移出隐藏、箭头常显、图片居中与信息栏覆盖、下载 / 收藏 / 关注 / Esc 无回归）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 106（T-43 hover 触发区）
+
+- 任务: T-43 覆盖式详情 hover 触发区修正（DR-111）
+- 改动文件: `src/renderer/components/DetailOverlay.tsx`（新增 `infoZoneRef` / `queueZoneRef`、`isPointInExpandedRect` 与 `onPointerMove` 命中检测，初始 `hovered=false`）；`DetailOverlay.module.css`（新增 `infoSlot` / `queueSlot` 承载定位与命中，隐藏选择器改为槽位）；文档 02 §5.0 / §5.2、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-111——显示条件从「整块白卡 hover」收窄为「指针进入右侧信息栏或底部队列本体外扩 24px」；命中检测基于两个槽位的 `getBoundingClientRect`，任一命中两个控件一起显示；隐藏态保留布局尺寸用于命中，但 `pointer-events: none` 不阻断图片拖动；鼠标在图片中部移动不再弹出
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过；`pnpm build` 三端成功（CSS 68.06 kB）
+- 遗留: P-55 待窗口内验证（鼠标移到信息栏 / 队列附近才显示、外扩 24px 容错、图片中部移动不弹出、移出立即隐藏、下载 / 收藏 / 关注 / Esc 无回归）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 107（T-43 返回按钮）
+
+- 任务: T-43 顶部返回按钮（DR-112）
+- 改动文件: `src/renderer/components/DetailOverlay.tsx`（新增 `backVisible` 状态与 `TOP_BACK_ZONE = 96`，`onPointerMove` 同时计算顶部区域，渲染圆形返回按钮）；`DetailOverlay.module.css`（新增 `.backButton` 及显隐态样式）；文档 02 §5.0、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-112——白卡顶部居中放置 36px 圆形返回按钮，指针进入顶部约 96px 区域时淡入、移出即隐藏；点击调用 `onClose`；隐藏态 `pointer-events: none`，不遮挡图片拖动与缩放；Esc 与点击遮罩仍可退出
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过；`pnpm build` 三端成功（CSS 68.82 kB）
+- 遗留: P-55 待窗口内验证（按钮位置与圆形样式、顶部区域出现 / 移出隐藏、点击退出、隐藏态不挡图片操作）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 108（T-43 关闭按钮样式）
+
+- 任务: T-43 顶部关闭按钮改为液态玻璃样式（DR-113）
+- 改动文件: `src/renderer/components/DetailOverlay.tsx`（按钮内容改为 SVG `×`，`aria-label` 改为「关闭详情」）；`DetailOverlay.module.css`（`.backButton` → `.closeButton`，48px、渐变 + `backdrop-filter` 模糊与饱和、内高光、深色外轮廓与投影、hover 放大）；文档 02 §5.0、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-113——按钮从 36px 返回箭头改为 48px 液态玻璃 `×`；不依赖纯白底，叠加 1px 深色外轮廓与投影，保证白底图片上仍可辨识；显隐逻辑（顶部约 96px 区域出现、移出隐藏、点击退出）不变
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过；`pnpm build` 三端成功（CSS 69.78 kB）
+- 遗留: P-55 待窗口内验证（按钮尺寸与液态玻璃质感、白色 / 深色图片上的可辨识度、hover 放大、点击退出、顶部区域显隐）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 109（T-43 翻页按钮遮挡）
+
+- 任务: T-43 修复信息栏遮挡右侧翻页按钮（DR-114）
+- 改动文件: `src/renderer/components/DetailOverlay.tsx`（新增 `nextButtonRef`，hover 命中纳入右侧箭头矩形）；`DetailOverlay.module.css`（信息栏显示时右侧箭头 `right: calc(340px + var(--space-2))`，`right` 增加过渡）；文档 02 §5.2、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-114——采用「信息栏显示时右侧箭头左移」而非抬高 z-index，避免箭头覆盖信息栏内容；同时把右侧箭头自身矩形纳入 hover 命中，防止指针移向箭头时面板收起造成箭头回弹
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过；`pnpm build` 三端成功（CSS 69.97 kB）
+- 遗留: P-55 待窗口内验证（信息栏显示时右侧箭头完整可见、可点击翻页、移向箭头不闪退）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 110（T-43 信息面板重设计）
+
+- 任务: T-43 信息面板紧凑化与操作区重排（DR-115）
+- 改动文件: `src/renderer/components/DetailInfoPanel.tsx`（重写结构：摘要行、更多信息弹层、标签区、右下操作区；菜单状态合并为 `variants | details`，菜单内 Esc 只收起菜单）；`DetailOverlay.module.css`（`--detail-info-width: 260px`、`infoSlot` 宽度与右侧箭头让位共用变量；新增 `panelMain` / `summaryRow` / `detailsMenu` / `panelActions` / `iconAction` / `primaryAction`，格式菜单改向上展开；删除旧的全宽收藏 / 下载按钮样式）；文档 02 §5.2、07 §2 / §3 / §4 / §5
+- 决策: 新增 DR-115——常驻信息只保留尺寸、文件大小与标签；评分 / 分级 / 上传时间 / 来源收进「更多信息」二级菜单；收藏、打开文件夹与下载固定在右下角，下载格式菜单向上展开；信息栏宽度 260px，减少对图片的遮挡
+- 验证: `pnpm lint` 通过；`pnpm typecheck` 通过；`pnpm test` 55 个文件 / 538 条全部通过；`pnpm build` 三端成功（CSS 70.66 kB）
+- 遗留: P-55 待窗口内验证（260px 面板布局、更多信息弹层、标签滚动、右下收藏 / 打开文件夹 / 下载、格式菜单向上展开、下载进度与错误提示）
+- 下一步: T-44 其余页与空错态统一（DR-100）
+
+### 2026-11-27 会话 111（T-44 其余页与空错态统一）
+
+- 任务: T-44 其余页与空错态统一（M7，DR-100）
+- 改动文件: `src/renderer/components/EmptyState.tsx`（新增内联 SVG 空态插画，`aria-hidden`）；`src/renderer/components/ErrorState.tsx`（新增内联 SVG 错误插画）；`src/renderer/styles/tokens.css`（新增 `--text-page-title: 24px`）；`src/renderer/styles/index.css`（空 / 错态间距与插图样式、错误卡圆角 / 阴影；标签联想与搜索历史改 `radius-lg` 浮层、`primary-weak` hover、类型胶囊与等宽计数；收藏 / 搜索页主标题改用 `--text-page-title`）；`src/renderer/pages/DailyPage.module.css`（主标题 24px、卡片 `radius-lg` 与 hover 边框 / 阴影）；`src/renderer/pages/DownloadsPage.module.css`、`src/renderer/pages/SettingsPage.module.css`（主标题 24px）
+- 决策: 沿用 DR-100，不新增 DR——五页白卡结构已由 T-39 的 `PageCard` 覆盖，本次只补齐页内一致性与空 / 错态；插画用内联 SVG 而非外链图片，满足「网络只走主进程」与离线可用；新增 `--text-page-title` token 统一非首页主标题 24px（02 §12），首页维持无大标题；联想与历史仅改视觉，交互（300ms 防抖、↑↓/Tab/Esc、历史选中 / 删除 / 清空）不动
+- 验证: `pnpm lint` 通过（eslint 无输出告警）；`pnpm typecheck` 通过（node + web 两个 tsconfig 均无错误）；`pnpm test` 55 个文件 / 538 条全部通过
+- 遗留: P-49 待窗口内人工验证（五页白卡与留白一致、空 / 错态插画显示正常、联想下拉与搜索历史新样式、各页主标题 24px）；`state-view` 加载态未加插画，保持原样
+- 下一步: T-45 收尾与文档同步（token / 组件清单回写、09 用例）
+
+### 2026-11-27 会话 112（T-45 收尾与文档同步）
+
+- 任务: T-45 收尾与文档同步（M7，DR-101）
+- 改动文件: `docs/02-UX-Design.md`（§12 视觉规范按 `tokens.css` 核对：字号 11/13/15/18/24、间距 4/8/12/16/24、白卡圆角 22px、侧栏收起 68px、两套底色渐变与光斑 rgba；§14.1 补登 `PostGrid`（收藏页保留）、`ImageProgress`、`DiagnosticsPanel`，修正「`PostGrid` 被取代 / `ImageViewer`、`InfoPanel` 已移除」旧表述；§14.2 token 表按实现重写并补 `text-page-title`、`muted`；§15 增本次变更记录）；`docs/09-Test-Cases.md`（新增 §3.9 TC-54~TC-60 覆盖外观模型 / 壳层 / 工具栏 / 瀑布流 / 卡片浮层 / 覆盖式详情 / 五页白卡与空错态；§4 新增 M7 人工验收清单）；`docs/07-Progress.md`（本记录与 §6）
+- 决策: 沿用 DR-101，不新增 DR——本次为纯文档同步，未改业务代码；token 以 `src/renderer/styles/tokens.css` 实现值为准回写，避免文档与代码继续漂移；明确 `PostGrid` 仍服务收藏页纵向时间轴、`MasonryGrid` 仅用于首页搜索结果，组件清单同步补登遗漏项；M7 验收拆为单测可覆盖部分（`theme` / `masonry` / `hover-meta`）与窗口内人工部分（P-49~P-55）
+- 验证: `pnpm lint` 通过（eslint 无输出告警）；`pnpm typecheck` 通过（node + web 两个 tsconfig 均无错误）；`pnpm test` 55 个文件 / 538 条全部通过
+- 遗留: 仅剩人工验收——P-49（外观 / 壳层 / 五页白卡）、P-52（首页工具栏）、P-53（瀑布流）、P-54（卡片浮层）、P-55（覆盖式详情）；与设计图逐屏比对需在窗口内完成，接受的差异应回登 02 / 07
+- 下一步: M7 已全部完成，无自动可领任务；等待人工验收或用户指定新任务
+
+### 2026-11-27 会话 113（T-66 每日壁纸铺满布局）
+
+- 任务: T-66 每日壁纸铺满布局（用户指定：8 张壁纸按窗口大小铺满、不留空白）
+- 改动文件: `src/renderer/pages/DailyPage.module.css`（`.content` 移除滚动；`.grid` 改为固定 4×2、行列 `1fr`、`flex: 1`；`.card` 与 `.cardOpen` 改纵向 flex 自适应；`.cardImage` 取消 `aspect-ratio` 改为填充；`.cardMeta` 收紧为 `space-2` 纵向间距；`.cardCopyright` 改单行；删除 `.subtitle`）；`src/renderer/pages/DailyPage.tsx`（移除「Bing 每日壁纸 · 最近 8 天，按日期倒序」副标题与其外层包裹）；`docs/02-UX-Design.md`（§1 页面表、§14.1、§15）；`docs/04-Task-Plan.md`（P1 增 T-66）；`docs/07-Progress.md`（本记录、看板、DR-116、P-56、§6）
+- 决策: 新增 DR-116。先用 PowerShell 探测官方接口确认无法取整月（`idx=0` 返回 8 天，`idx=8/16/24/31` 均返回同一批最旧 8 天，`n=31` 仍为 8 张），因此不做「最近一个月」与月份选择；布局改为 4×2 满铺，图片按格裁切填充
+- 验证: 接口探测如上；`pnpm lint` 通过（`eslint .`，exit 0，无输出）；`pnpm typecheck` 通过（node + web，exit 0）；`pnpm test` 通过（55 个测试文件、538/538 条，exit 0）
+- 遗留: P-56 待窗口内验证（1080×720 与 800×560 铺满效果、无滚动条、裁切比例、日期 / 版权单行不溢出、详情与下载无回归）
+- 下一步: 无自动可领任务，等待人工验收或用户指定新任务
+
 ---
+
+### 会话 114 · 2026-11-27
+
+- 任务：T-67 原生半透明毛玻璃窗口（用户指定）。
+- 改动：`src/main/index.ts` 透明窗口与 Acrylic 材质；`src/shared/constants.ts` 透明首帧底色；`src/renderer/styles/index.css` 根背景透明；`src/renderer/components/GlassBackground.module.css` 半透明底色与背景模糊。保留其他已有修改。
+- 决策：DR-117；移除类型不合法的 `vibrancy: 'acrylic'`，采用 `backgroundMaterial`。
+- 验证：主进程 tsc exit 0；测试 55 文件、538 项通过；全量 lint exit 1（17 处其他组件导入/导出排序）；全量 typecheck exit 2（DatePicker.tsx:20 的 year/month 可能 undefined）。本次 TS 文件 ESLint 无错误；CSS 未配置 ESLint，不计作通过。
+- 遗留：T-67 blocked；P-57 为重启 Electron 后验证桌面透色与模糊、拖动/缩放/最大化、主题切换及白卡可读性，尚未实际验证。
+- 下一步：先处理全量校验阻断，再完成窗口人工验收，不宣称实际效果已通过。
 
 ## 6. 下一步（自动接续）
 
 > 新会话按以下字段自动领取任务；字段缺失、与 §2 看板冲突、依赖未满足时，**停止并询问，不要猜**。
 
-- **NEXT_TASK**: T-42 卡片交互与 hover 浮层（M7，DR-098）
-- **NEXT_REASON**: T-41 已于会话 101 完成并置 `done`（`layout-metrics` / `masonry` 纯布局算法、`MasonryGrid` 可视区间虚拟化、首页结果区接入、`PostCard` 新增 `fill`；lint / typecheck / test 全绿），M7 下一项 T-42 的前置已满足，看板无冲突。
-- **NEXT_ACCEPTANCE**: `PostCard` 改纯图片（无信息条、无内边距与文字留白）+ 新增 `HoverMeta`：浮层显示「宽 × 高」，存在 `type=artist` 标签时追加首个画师，不显示站点名；hover 浮层覆盖在图片上、不改变卡片尺寸与网格布局；左上 ★ 常显，右上状态角标与多选勾选框 hover / focus-within 显示；已看仅变暗（`.55` + `saturate .8`）且 hover 恢复；收藏 / 多选 / 右键菜单 / 批量入口行为与旧版一致；结果计数 12px；底部加载槽不抖动；lint / typecheck / test 全绿
-- **NEXT_DEPENDS**: T-41（已完成）
-- **NEXT_MANUAL**: P-53（T-41 跨列瀑布流：列宽等分与 14px 间距、无裁切与卡内留白、全景 3 列与窄窗退回、追加不重排、1000 项无白屏、跨列数变化滚动位置、加载槽不抖动）；P-52（T-40 首页工具栏）；P-49（M7 新设计验收：T-38 / T-39 / T-40 / T-41 代码已完成，瀑布流项由 P-53 复验；hover 浮层、覆盖式详情、五页白卡随 T-42~T-44 完成后补验，详见 §4）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换
+- **NEXT_TASK**: T-67（blocked：实现已写入，需解决全量 lint/typecheck 阻断并完成重启窗口人工验收）
+- **NEXT_REASON**: T-67（DR-117）实现已完成但验证未闭环：全量 lint 报其他 17 个文件导入排序错误；typecheck 报 DatePicker.tsx:20 可能 undefined；需先解决校验阻断，再重启窗口实测 Acrylic 效果。
+- **NEXT_ACCEPTANCE**: 解决 lint / typecheck 阻断；Electron 窗口重启后确认 Acrylic 透出桌面并有模糊、窗口交互正常、主题切换与白卡可读。
+- **NEXT_DEPENDS**: —
+- **NEXT_MANUAL**: P-56（T-66 每日壁纸铺满布局：8 张卡片 4×2 等分铺满、图片裁切填充无留白与滚动、800×560 下日期 / 版权不溢出、详情与下载无回归）；P-49（M7 新设计验收：两套底色切换与持久化、光斑动画、侧栏 1100px 自动收起与白卡联动、五页白卡与空 / 错态风格统一、联想与搜索历史新样式、页标题 24px——T-44 / T-45 部分本次补验）；P-55（T-43 覆盖式详情：白卡内覆盖、图片水平 / 垂直居中、260px 紧凑信息栏（尺寸 / 大小 / 标签常驻、更多信息二级菜单、收藏与下载在右下）、队列水平居中、无顶部信息条、顶部居中 48px 液态玻璃 `×` 关闭按钮 hover 出现且白底可见、队列与信息栏仅在靠近其本体 24px 内显示 / 移出立即隐藏、图片中部移动不弹出、信息栏显示时右侧箭头左移不被遮挡、箭头可点击翻页、队列切图、下载 / 收藏 / 关注无回归、Esc 回网格、收藏 / 每日 / 关注页覆盖范围）；P-54（T-42 卡片交互与 hover 浮层）；P-53（T-41 跨列瀑布流）；P-52（T-40 首页工具栏）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换
 
 后续顺序（按用户指定的优先级推进，并同步更新本字段）：
 
@@ -1283,7 +1414,7 @@
 13. ~~**T-61 首页翻页到底与加载条抖动修复**~~：已于会话 92 完成（DR-090），失败暂停触底自动重试、无新增即视为到底、加载槽固定高度不覆盖末行；P-46 待窗口内人工验证
 14. ~~**T-62 榜单期选择与默认期**~~：已于会话 93 完成（DR-091），周榜选周数、月榜选月份、切类默认上一个完整周期；P-47 待窗口内人工验证
 15. ~~**T-63 期榜返回量与翻页**~~：已于会话 94 完成（DR-092），日/周/月改用 `date:` 单日/区间 + `order:score`，不再受固定 40 条限制；P-48 待窗口内人工验证
-16. **M7 亮色外壳重构**：T-38 已于会话 96 完成（亮色 token 默认、两套底色预设、`GlassBackground` 三光斑、设置页「外观」分组、`config.json#appearance` 持久化；DR-093 / DR-094）；T-39 已于会话 99 完成（外壳四个组件、侧栏五项与 180 / 68 记忆、< 1100px 自动收起、白卡联动；DR-095）；T-40 已于会话 100 完成（`HomeToolbar` 四项固定单行、时间控件常显、周榜区间、切站重置、隐藏入口保留能力；DR-096 / DR-106）；T-41 已于会话 101 完成（`MasonryGrid` skyline 跨列瀑布流、12 条布局单测、首页结果区接入；DR-097 / DR-107）；T-42 ~ T-45 待依次实施；P-49 / P-52 / P-53 为新设计验收项
+16. **M7 亮色外壳重构**：T-38 已于会话 96 完成（亮色 token 默认、两套底色预设、`GlassBackground` 三光斑、设置页「外观」分组、`config.json#appearance` 持久化；DR-093 / DR-094）；T-39 已于会话 99 完成（外壳四个组件、侧栏五项与 180 / 68 记忆、< 1100px 自动收起、白卡联动；DR-095）；T-40 已于会话 100 完成（`HomeToolbar` 四项固定单行、时间控件常显、周榜区间、切站重置、隐藏入口保留能力；DR-096 / DR-106）；T-41 已于会话 101 完成（`MasonryGrid` skyline 跨列瀑布流、12 条布局单测、首页结果区接入；DR-097 / DR-107）；T-42 已于会话 102 完成（纯图片卡 + `HoverMeta` 尺寸/画师浮层、移除常显信息条与 rating/评分、计数行 12px；DR-098 / DR-108）；T-43 已于会话 103 ~ 110 完成（覆盖式详情 `DetailOverlay` / `DetailInfoPanel` / `DetailQueue`、图片居中、260px 紧凑信息栏与右下操作、无顶部信息条、队列与信息栏仅在靠近控件本体时显示、顶部液态玻璃关闭按钮、右侧箭头避让；DR-099 / DR-109 / DR-110 / DR-111 / DR-112 / DR-113 / DR-114 / DR-115）；T-44 已于会话 111 完成（五页白卡统一与页标题 24px、空 / 错态内联 SVG 插画、联想 / 历史新样式；DR-100）；T-45 已于会话 112 完成（02 §12 / §14 token 与组件清单按实现回写、09 §3.9 TC-54~TC-60 与 §4 M7 人工验收；DR-101）；M7 全部任务完成，P-49 / P-52 / P-53 / P-54 / P-55 为剩余人工验收项
 17. ~~**旧期选择形态**~~：P-47（周数下拉 + 上一个完整周期）与 P-44（提交关键词后隐藏榜单控件）已由 T-40 的新时间控件与常显工具栏取代（DR-096 / DR-106），复验并入 P-52
 
 > T-03 结论：`pnpm dist` 产出 NSIS per-user（免管理员）与 portable 两种产物；`release/win-unpacked` 产物已烟测启动窗口与单实例；图标/签名与纯净 Win11 安装验收待人工。**会话 57 起产物改名为 `release/Bluu Setup 0.1.0.exe` / `release/Bluu 0.1.0.exe`（DR-030 的 productName），11-03 旧名产物已按 DR-053 删除。**

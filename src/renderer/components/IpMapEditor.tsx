@@ -1,6 +1,7 @@
 import type { HostMapEntry } from '@shared/hostmap';
 import type { ReactElement } from 'react';
 
+import { Button } from './ui/Button';
 import styles from './IpMapEditor.module.css';
 
 export interface IpMapEditorProps {
@@ -46,8 +47,9 @@ export function IpMapEditor({ entries, disabled, onChange }: IpMapEditorProps): 
               update(index, { ip: event.target.value });
             }}
           />
-          <button
+          <Button size="sm"
             type="button"
+            variant="danger"
             className={styles.remove}
             disabled={disabled}
             aria-label={`删除第 ${index + 1} 条映射`}
@@ -56,11 +58,11 @@ export function IpMapEditor({ entries, disabled, onChange }: IpMapEditorProps): 
             }}
           >
             删除
-          </button>
+          </Button>
         </div>
       ))}
       <div className={styles.footer}>
-        <button
+        <Button size="sm"
           type="button"
           className={styles.add}
           disabled={disabled}
@@ -69,7 +71,7 @@ export function IpMapEditor({ entries, disabled, onChange }: IpMapEditorProps): 
           }}
         >
           添加一条
-        </button>
+        </Button>
       </div>
     </div>
   );

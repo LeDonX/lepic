@@ -39,27 +39,11 @@
 
 .remove,
 .add {
-  height: 32px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-inset);
-  color: var(--text-primary);
   font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.remove:hover:not(:disabled) {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.add:hover:not(:disabled) {
-  border-color: var(--primary);
 }
 
 .remove:disabled,
 .add:disabled {
-  cursor: not-allowed;
   opacity: 0.5;
 }
 

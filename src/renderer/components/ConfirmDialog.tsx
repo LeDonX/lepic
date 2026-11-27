@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useEffect } from 'react';
 
+import { Button } from './ui/Button';
 import styles from './ConfirmDialog.module.css';
 
 export interface ConfirmDialogProps {
@@ -55,33 +56,34 @@ export function ConfirmDialog({
           {children}
         </div>
         <div className={styles.actions}>
-          <button
+          <Button size="sm"
             type="button"
             className={styles.cancel}
             onClick={onCancel}
             disabled={busy}
           >
             {cancelLabel}
-          </button>
+          </Button>
           {secondaryLabel !== undefined && onSecondary !== undefined ? (
-            <button
+            <Button size="sm"
               type="button"
               className={styles.cancel}
               onClick={onSecondary}
               disabled={busy}
             >
               {secondaryLabel}
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button size="sm"
             type="button"
+            variant="primary"
             className={styles.confirm}
             onClick={onConfirm}
             disabled={busy}
             autoFocus
           >
             {busy ? '提交中…' : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

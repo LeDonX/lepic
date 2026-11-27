@@ -76,8 +76,8 @@ export function resolveWindowBounds(workArea: { width: number; height: number })
   };
 }
 
-// 02-UX-Design §12 / DR-093：亮色为默认，窗口首帧底色与亮色背景一致，避免白闪
-export const WINDOW_BACKGROUND_COLOR = '#f7f8fa';
+// 07 T-67：透明窗口首帧交给 Windows Acrylic 材质与渲染层玻璃背景合成
+export const WINDOW_BACKGROUND_COLOR = '#00000000';
 
 // 03 §7 / DR-028：images:fetch 只允许这些图片域名，并据此选择站点 session
 export const IMAGE_HOSTS: Readonly<Record<string, AnySiteId>> = {

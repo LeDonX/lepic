@@ -40,15 +40,28 @@
   --text-sm: 13px;
   --text-base: 15px;
   --text-title: 18px;
+  /* 02 §12 / T-44：首页不设大标题，其余页主标题统一 24px */
+  --text-page-title: 24px;
 
   --shadow-card: 0 2px 8px rgba(15, 17, 21, 0.08);
   --shadow-gallery: 0 8px 30px rgba(15, 17, 21, 0.08);
   --motion-fast: 150ms;
   --motion-base: 200ms;
+  --control-height-sm: 30px;
+  --control-height-md: 34px;
+  --control-radius: 12px;
+  --control-radius-sm: 9px;
+  --glass-surface: rgba(255, 255, 255, 0.62);
+  --glass-surface-strong: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 30px rgba(76, 84, 110, 0.14), 0 2px 8px rgba(76, 84, 110, 0.08);
+  --glass-blur: 18px;
+  --control-focus: 0 0 0 3px rgba(61, 143, 209, 0.22);
 
   /* 07 DR-095：外壳尺寸与侧栏展开收起动效 */
   --titlebar-height: 42px;
-  --sidebar-width: 180px;
+  --sidebar-width: 148px;
   --sidebar-collapsed-width: 68px;
   --sidebar-collapse: 280ms;
 }

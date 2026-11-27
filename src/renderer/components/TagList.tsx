@@ -2,7 +2,8 @@ import type { PostTag, TagType } from '@shared/models';
 import { isTagType } from '@shared/models';
 import type { ReactElement } from 'react';
 
-import styles from './ImageViewer.module.css';
+import styles from './DetailOverlay.module.css';
+import { Button } from './ui/Button';
 
 const TAG_TYPE_LABELS: Record<TagType, string> = {
   general: '常规',
@@ -51,7 +52,9 @@ export function TagList({
               <span className={styles.tagType}>{label}</span>
             </button>
             {onFollowTag !== undefined ? (
-              <button
+              <Button
+                size="sm"
+                variant="ghost"
                 type="button"
                 className={styles.tagFollow}
                 data-followed={followed ? 'true' : undefined}
@@ -61,7 +64,7 @@ export function TagList({
                 onClick={() => onFollowTag(tag.name)}
               >
                 {followed ? '已关注' : pending ? '…' : '＋'}
-              </button>
+              </Button>
             ) : null}
           </li>
         );

@@ -1,3 +1,4 @@
+import 'misans/lib/Normal/MiSansVF.min.css';
 import './styles/index.css';
 
 import { StrictMode } from 'react';

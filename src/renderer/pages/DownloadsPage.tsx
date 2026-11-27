@@ -2,6 +2,7 @@ import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { TaskList } from '@renderer/components/TaskList';
+import { Button } from '@renderer/components/ui/Button';
 import {
   applyDownloadProgress,
   type DownloadAction,
@@ -191,14 +192,15 @@ export function DownloadsPage(): ReactElement {
             {failedCount}
           </p>
         </div>
-        <button
+        <Button
+          size="sm"
           type="button"
           className={styles.clearButton}
           disabled={loading || deleting || tasks.length === 0}
           onClick={() => setClearPrompt(true)}
         >
           清空任务列表
-        </button>
+        </Button>
       </header>
 
       {error !== null && orderedTasks.length === 0 ? (

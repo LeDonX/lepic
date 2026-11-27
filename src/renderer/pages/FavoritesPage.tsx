@@ -1,14 +1,16 @@
+import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { FollowsPanel } from '@renderer/components/FollowsPanel';
-import { ImageViewer } from '@renderer/components/ImageViewer';
 import { PostGrid } from '@renderer/components/PostGrid';
+import { Select } from '@renderer/components/ui/Select';
+import { SegmentedControl } from '@renderer/components/ui/SegmentedControl';
 import { ALL_SITE_IDS, type AnySiteId, isSiteId } from '@shared/constants';
 import type { AppError } from '@shared/errors';
 import type { FavoriteSort } from '@shared/favorites';
 import type { Post } from '@shared/models';
 import { SITE_LABELS } from '@shared/sites';
-import type { ChangeEvent, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const SORT_LABELS: Record<FavoriteSort, string> = {
@@ -201,8 +203,7 @@ export function FavoritesPage(): ReactElement {
     })();
   }, []);
 
-  const handleSortChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    const value = event.target.value;
+  const handleSortChange = (value: string): void => {
     if (value === 'added' || value === 'score') setSort(value);
   };
 
@@ -234,53 +235,42 @@ export function FavoritesPage(): ReactElement {
         </div>
 
         <div className="favorites-page__toolbar">
-          <span className="site-tabs" role="group" aria-label="收藏视图">
-            <button
-              type="button"
-              className="site-tabs__item"
-              aria-pressed={tab === 'favorites'}
-              onClick={() => {
-                setTab('favorites');
-              }}
-            >
-              收藏作品
-            </button>
-            <button
-              type="button"
-              className="site-tabs__item"
-              aria-pressed={tab === 'follows'}
-              disabled={!isSiteId(site)}
-              title={!isSiteId(site) ? '关注动态仅支持 booru 站点' : undefined}
-              onClick={() => {
-                setTab('follows');
-                setViewerIndex(null);
-              }}
-            >
-              关注动态
-              {isSiteId(site) && followUnread > 0 ? (
-                <span className="favorites-page__badge" aria-label={`未读 ${followUnread} 条`}>
-                  {followUnread}
-                </span>
-              ) : null}
-            </button>
-          </span>
+          <SegmentedControl
+            aria-label="收藏视图"
+            value={tab}
+            options={[
+              { value: 'favorites', label: '收藏作品' },
+              {
+                value: 'follows',
+                label: (
+                  <>
+                    关注动态
+                    {isSiteId(site) && followUnread > 0 ? (
+                      <span className="favorites-page__badge" aria-label={`未读 ${followUnread} 条`}>
+                        {followUnread}
+                      </span>
+                    ) : null}
+                  </>
+                ),
+                disabled: !isSiteId(site),
+                title: !isSiteId(site) ? '关注动态仅支持 booru 站点' : undefined
+              }
+            ]}
+            onValueChange={(value) => {
+              setTab(value);
+              if (value === 'follows') setViewerIndex(null);
+            }}
+          />
 
-          <span className="site-tabs" role="group" aria-label="站点切换">
-            {FAVORITE_SITE_TABS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className="site-tabs__item"
-                aria-pressed={site === id}
-                onClick={() => {
-                  setSite(id);
-                  if (!isSiteId(id)) setTab('favorites');
-                }}
-              >
-                {SITE_LABELS[id]}
-              </button>
-            ))}
-          </span>
+          <SegmentedControl
+            aria-label="站点切换"
+            value={site}
+            options={FAVORITE_SITE_TABS.map((id) => ({ value: id, label: SITE_LABELS[id] }))}
+            onValueChange={(id) => {
+              setSite(id);
+              if (!isSiteId(id)) setTab('favorites');
+            }}
+          />
 
           {tab === 'favorites' ? (
             <>
@@ -295,18 +285,17 @@ export function FavoritesPage(): ReactElement {
                 }}
               />
 
-              <select
-                className="favorites-sort"
-                value={sort}
-                aria-label="收藏排序"
-                onChange={handleSortChange}
-              >
-                {(['added', 'score'] as const).map((value) => (
-                  <option key={value} value={value}>
-                    {SORT_LABELS[value]}
-                  </option>
-                ))}
-              </select>
+              <span style={{ width: 180, maxWidth: '100%', flex: 'none' }}>
+                <Select
+                  value={sort}
+                  aria-label="收藏排序"
+                  options={(['added', 'score'] as const).map((value) => ({
+                    value,
+                    label: SORT_LABELS[value]
+                  }))}
+                  onValueChange={handleSortChange}
+                />
+              </span>
             </>
           ) : null}
         </div>
@@ -361,7 +350,7 @@ export function FavoritesPage(): ReactElement {
       </section>
 
       {viewerIndex !== null && posts[viewerIndex] !== undefined ? (
-        <ImageViewer
+        <DetailOverlay
           posts={posts}
           index={viewerIndex}
           favorited={favoriteIds.has(posts[viewerIndex].id)}

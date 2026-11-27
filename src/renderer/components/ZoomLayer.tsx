@@ -9,7 +9,7 @@ import {
 import type { PointerEvent, ReactElement, ReactNode } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 
-import styles from './ImageViewer.module.css';
+import styles from './DetailOverlay.module.css';
 
 export interface ZoomLayerProps {
   /** 结果页缩略图 URL：sample 就绪前先显示，避免查看器首帧空白（DR-105） */

@@ -1,0 +1,633 @@
+/* 02 §5.0 / DR-099：覆盖式详情——覆盖右侧白卡，侧栏与外壳仍可见 */
+.overlay {
+  --detail-info-width: 260px;
+
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-base);
+}
+
+.dialog {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  outline: none;
+  color: var(--text-primary);
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  background-color: var(--bg-base);
+}
+
+/* 02 §5.2 / DR-113：白卡顶部居中的液态玻璃关闭按钮，白色图片上也保持轮廓与对比 */
+.closeButton {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.24));
+  box-shadow:
+    0 10px 28px rgba(15, 17, 21, 0.22),
+    0 0 0 1px rgba(20, 32, 43, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -6px 14px rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  color: var(--text-primary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-base) ease-out,
+    transform var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out;
+}
+
+/* 顶部高光，强化液态玻璃质感 */
+.closeButton::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 32% 22%,
+    rgba(255, 255, 255, 0.5),
+    rgba(255, 255, 255, 0) 62%
+  );
+  pointer-events: none;
+}
+
+.closeButton[data-visible='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.closeButton:hover {
+  transform: translateX(-50%) scale(1.06);
+  box-shadow:
+    0 12px 32px rgba(15, 17, 21, 0.26),
+    0 0 0 1px rgba(20, 32, 43, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.closeIcon {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  fill: none;
+}
+
+/* 02 §5.2 / DR-109：左右箭头浮在图片上层，不再占据图片区宽度 */
+.navButton {
+  position: absolute;
+  top: 50%;
+  z-index: 20;
+  width: 44px;
+  height: 88px;
+  transform: translateY(-50%);
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: rgba(255, 255, 255, 0.72);
+  color: var(--text-secondary);
+  font-size: 32px;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out,
+    right var(--motion-base) ease-out;
+}
+
+.navButton:first-of-type {
+  left: var(--space-2);
+}
+
+.navButton:last-of-type {
+  right: var(--space-2);
+}
+
+/* DR-114：信息栏出现时右侧箭头左移到信息栏左侧，避免被遮挡 */
+.overlay[data-controls='shown'] .navButton:last-of-type {
+  right: calc(var(--detail-info-width) + var(--space-2));
+}
+
+.navButton:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.95);
+  color: var(--text-primary);
+}
+
+.navButton:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+/* 02 §5.2 / DR-109：画布铺满白卡，图片在整块区域内水平垂直居中 */
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: default;
+}
+
+.canvas[data-zoomed='true'] {
+  cursor: grab;
+}
+
+.canvas[data-zoomed='true']:active {
+  cursor: grabbing;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: imageFade var(--motion-fast) ease-out;
+}
+
+@keyframes imageFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.loadOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.loadOverlay > * {
+  pointer-events: none;
+}
+
+.loadOverlay > .loadError {
+  pointer-events: auto;
+}
+
+.originalStatus {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  max-width: calc(100% - 2 * var(--space-3));
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.originalStatus > * {
+  pointer-events: none;
+}
+
+.originalStatus > .loadError {
+  pointer-events: auto;
+}
+
+.loadError {
+  display: flex;
+  max-width: 340px;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.loadErrorTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.loadErrorDetail {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.retryButton {
+  align-self: center;
+  font-size: var(--text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image {
+    animation: none;
+  }
+}
+
+/* 02 §5.2 / DR-111：hover 检测以信息栏本体为基准外扩 24px，故用槽位承载定位 */
+.infoSlot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  width: var(--detail-info-width);
+  transition: opacity var(--motion-base) ease-out;
+}
+
+/* 02 §5.2 / DR-115：紧凑信息栏——常驻摘要与标签，操作固定在右下 */
+.infoPanel {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background-color: rgba(255, 255, 255, 0.95);
+  box-shadow: -8px 0 24px rgba(15, 17, 21, 0.08);
+}
+
+.panelMain {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
+/* 02 §5.0 / DR-110 / DR-111：队列与信息栏仅在指针靠近其本体时显示，一起淡入淡出 */
+.overlay[data-controls='hidden'] .infoSlot,
+.overlay[data-controls='hidden'] .queueSlot {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 02 §5.0 / DR-110 / DR-111：队列槽位负责居中与 hover 命中，队列本体只负责视觉 */
+.queueSlot {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  z-index: 26;
+  max-width: calc(100% - 2 * var(--space-6));
+  transform: translateX(-50%);
+  transition: opacity var(--motion-base) ease-out;
+}
+
+.queue {
+  display: flex;
+  max-width: 100%;
+  gap: 6px;
+  padding: 6px;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background-color: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--shadow-card);
+}
+
+.queueItem {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: var(--bg-inset);
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.queueItem:hover,
+.queueItem[data-current='true'] {
+  opacity: 1;
+}
+
+.queueItem[data-current='true'] {
+  border-color: var(--primary);
+}
+
+.queueItem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 02 §5.2 / DR-115：顶部只保留尺寸与文件大小，其余信息进「更多信息」弹层 */
+.summaryRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+
+.summaryValue {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryDot {
+  color: var(--text-secondary);
+}
+
+.detailsAnchor {
+  position: relative;
+  margin-left: auto;
+}
+
+.detailsButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+
+.detailsMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 6;
+  display: flex;
+  width: 220px;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  box-shadow: var(--shadow-card);
+}
+
+/* 02 §5.2 / DR-115：收藏、打开文件夹与下载固定在右下角 */
+.panelActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.panelProgress {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.panelError {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: right;
+}
+
+.panelActions .panelError {
+  flex-basis: 100%;
+}
+
+.iconAction {
+  font-size: 16px;
+}
+
+.iconAction[data-favorited='true'] {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.iconAction svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+}
+
+.primaryAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+
+/* DR-051 / DR-115：下载菜单固定在右下，选项向上展开避免超出面板 */
+.downloadMenu {
+  position: relative;
+  display: inline-flex;
+}
+
+.menuCaret {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.downloadVariantMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-1));
+  z-index: 20;
+  display: flex;
+  min-width: 190px;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  box-shadow: var(--shadow-card);
+}
+
+.variantItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.variantItem:hover {
+  background-color: var(--bg-surface);
+}
+
+.variantSize {
+  color: var(--text-secondary);
+}
+
+.downloadStatus {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.metaRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.metaRow dt {
+  color: var(--text-secondary);
+}
+
+.metaRow dd {
+  margin: 0;
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-all;
+}
+
+.metaRow dd[data-rating='safe'] {
+  color: var(--success);
+}
+
+.metaRow dd[data-rating='questionable'] {
+  color: var(--warning);
+}
+
+.metaRow dd[data-rating='explicit'] {
+  color: var(--danger);
+}
+
+.sourceValue {
+  color: var(--text-secondary);
+}
+
+.sourceLink {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.sourceLink:hover {
+  text-decoration: underline;
+}
+
+.tagSection {
+  margin-top: 0;
+}
+
+.infoHeading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* DR-069：标签与关注按钮平级，避免按钮嵌套 */
+.tagRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tagFollow {
+  font-size: var(--text-xs);
+}
+
+.tagFollow[data-followed='true'] {
+  color: var(--success);
+}
+
+.tagItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background-color: var(--bg-inset);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.tagItem:hover {
+  border-color: var(--primary);
+}
+
+.tagItem[data-type='artist'] .tagType {
+  color: var(--warning);
+}
+
+.tagItem[data-type='copyright'] .tagType {
+  color: var(--primary);
+}
+
+.tagItem[data-type='character'] .tagType {
+  color: var(--success);
+}
+
+.tagType {
+  color: var(--text-secondary);
+}
+
+.emptyValue {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}

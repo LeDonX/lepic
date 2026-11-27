@@ -6,8 +6,10 @@ import {
   type RankingPeriod,
   todayRankingDate
 } from '@shared/rankings';
-import type { ChangeEvent, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
+import { DatePicker } from './ui/DatePicker';
+import { Select } from './ui/Select';
 import styles from './TimeControl.module.css';
 
 export interface TimeControlProps {
@@ -26,15 +28,15 @@ export function TimeControl({ period, disabled, onChange }: TimeControlProps): R
 
   if (period.kind === 'week') {
     const { from, to } = period.range;
-    const applyFrom = (event: ChangeEvent<HTMLInputElement>): void => {
-      const next = parseRankingDateInput(event.target.value);
+    const applyFrom = (value: string): void => {
+      const next = parseRankingDateInput(value);
       if (next === null) return;
       // 开始不得晚于结束：越过时把结束一起推到开始
       const range = compareRankingDates(next, to) > 0 ? { from: next, to: next } : { from: next, to };
       onChange({ kind: 'week', range });
     };
-    const applyTo = (event: ChangeEvent<HTMLInputElement>): void => {
-      const next = parseRankingDateInput(event.target.value);
+    const applyTo = (value: string): void => {
+      const next = parseRankingDateInput(value);
       if (next === null) return;
       // 结束不得早于开始：越过时把开始一起拉到结束
       const range = compareRankingDates(next, from) < 0 ? { from: next, to: next } : { from, to: next };
@@ -43,26 +45,24 @@ export function TimeControl({ period, disabled, onChange }: TimeControlProps): R
 
     return (
       <div className={styles.root} role="group" aria-label="榜单时间范围">
-        <input
-          type="date"
+        <DatePicker
           className={styles.field}
           aria-label="榜单开始日期"
           value={formatRankingDateInput(from)}
           max={maxDate}
           disabled={disabled}
-          onChange={applyFrom}
+          onValueChange={applyFrom}
         />
         <span className={styles.separator} aria-hidden="true">
           —
         </span>
-        <input
-          type="date"
+        <DatePicker
           className={styles.field}
           aria-label="榜单结束日期"
           value={formatRankingDateInput(to)}
           max={maxDate}
           disabled={disabled}
-          onChange={applyTo}
+          onValueChange={applyTo}
         />
       </div>
     );
@@ -73,68 +73,59 @@ export function TimeControl({ period, disabled, onChange }: TimeControlProps): R
     const years: number[] = [];
     for (let value = MIN_YEAR; value <= today.year; value += 1) years.push(value);
     const maxMonth = year === today.year ? today.month : 12;
-    const applyYear = (event: ChangeEvent<HTMLSelectElement>): void => {
-      const nextYear = Number(event.target.value);
+    const applyYear = (value: string): void => {
+      const nextYear = Number(value);
       if (!Number.isInteger(nextYear)) return;
       const nextMonth = Math.min(month, nextYear === today.year ? today.month : 12);
       onChange({ kind: 'month', date: { year: nextYear, month: nextMonth, day: 1 } });
     };
-    const applyMonth = (event: ChangeEvent<HTMLSelectElement>): void => {
-      const nextMonth = Number(event.target.value);
+    const applyMonth = (value: string): void => {
+      const nextMonth = Number(value);
       if (!Number.isInteger(nextMonth)) return;
       onChange({ kind: 'month', date: { year, month: nextMonth, day: 1 } });
     };
 
     return (
       <div className={styles.root} role="group" aria-label="榜单月份">
-        <select
+        <Select
           className={styles.field}
           aria-label="榜单年份"
-          value={year}
+          value={String(year)}
+          options={years.map((value) => ({ value: String(value), label: `${value} 年` }))}
           disabled={disabled}
-          onChange={applyYear}
-        >
-          {years.map((value) => (
-            <option key={value} value={value}>
-              {value} 年
-            </option>
-          ))}
-        </select>
-        <select
+          onValueChange={applyYear}
+        />
+        <Select
           className={styles.field}
           aria-label="榜单月份"
-          value={month}
+          value={String(month)}
+          options={Array.from({ length: maxMonth }, (_, index) => ({
+            value: String(index + 1), label: `${index + 1} 月`
+          }))}
           disabled={disabled}
-          onChange={applyMonth}
-        >
-          {Array.from({ length: maxMonth }, (_, index) => index + 1).map((value) => (
-            <option key={value} value={value}>
-              {value} 月
-            </option>
-          ))}
-        </select>
+          onValueChange={applyMonth}
+        />
       </div>
     );
   }
 
   // 热门与日榜都用日期控件占位；热门禁用并显示当天，尺寸与日榜一致
   const date: RankingDate = period.kind === 'day' ? period.date : today;
-  const applyDate = (event: ChangeEvent<HTMLInputElement>): void => {
-    const next = parseRankingDateInput(event.target.value);
+  const applyDate = (value: string): void => {
+    const next = parseRankingDateInput(value);
     if (next === null) return;
     onChange({ kind: 'day', date: next });
   };
 
   return (
     <div className={styles.root} role="group" aria-label="榜单日期">
-      <input
-        type="date"
+      <DatePicker
         className={styles.field}
         aria-label="榜单日期"
         value={formatRankingDateInput(date)}
         max={maxDate}
         disabled={disabled}
-        onChange={applyDate}
+        onValueChange={applyDate}
       />
     </div>
   );

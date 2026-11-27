@@ -10,6 +10,7 @@ import {
 import { SITE_LABELS } from '@shared/sites';
 import type { ReactElement } from 'react';
 
+import { Button } from './ui/Button';
 import { ProgressBar } from './ProgressBar';
 import styles from './TaskRow.module.css';
 
@@ -56,7 +57,7 @@ export function TaskRow({ task, busy, onAction, onReveal, onDelete }: TaskRowPro
           {SITE_LABELS[task.site]} · #{task.postId} · {sizeLabel}
         </span>
         <span className={styles.actions}>
-          <button
+          <Button size="sm"
             type="button"
             className={styles.actionButton}
             data-action="reveal"
@@ -64,9 +65,9 @@ export function TaskRow({ task, busy, onAction, onReveal, onDelete }: TaskRowPro
             onClick={() => onReveal(task)}
           >
             打开所在文件夹
-          </button>
+          </Button>
           {ACTIONS.filter((item) => canApplyAction(task.status, item.action)).map((item) => (
-            <button
+            <Button size="sm"
               key={item.action}
               type="button"
               className={styles.actionButton}
@@ -75,17 +76,18 @@ export function TaskRow({ task, busy, onAction, onReveal, onDelete }: TaskRowPro
               onClick={() => onAction(task, item.action)}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
-          <button
+          <Button size="sm"
             type="button"
             className={styles.actionButton}
+            variant="danger"
             data-action="delete"
             disabled={busy}
             onClick={() => onDelete(task)}
           >
             删除
-          </button>
+          </Button>
         </span>
       </div>
 

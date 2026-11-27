@@ -2,9 +2,12 @@
 
 :root {
   color-scheme: light;
-  font-family: 'Segoe UI', 'Segoe UI Variable', 'Microsoft YaHei', system-ui, sans-serif;
+  /* 内置 MiSans VF（小米），系统字体作为缺字回退 */
+  font-family:
+    'MiSans VF', 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    system-ui, sans-serif;
   font-size: var(--text-sm);
-  background-color: var(--bg-base);
+  background-color: transparent;
   color: var(--text-primary);
 }
 
@@ -21,10 +24,15 @@ body,
 body {
   margin: 0;
   overflow: hidden;
+  background: transparent;
 }
 
 button,
-input {
+input,
+select,
+option,
+textarea {
+  /* 原生表单控件默认不继承字体，补齐后才能应用 MiSans */
   font: inherit;
 }
 
@@ -47,7 +55,7 @@ input {
 
 .search-page__title h1 {
   margin: 0;
-  font-size: var(--text-title);
+  font-size: var(--text-page-title);
   font-weight: 600;
 }
 
@@ -132,16 +140,10 @@ input {
 }
 
 .tag-chip__remove {
-  padding: 0 2px;
-  border: none;
-  background: none;
-  color: var(--text-secondary);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.tag-chip__remove:hover {
-  color: var(--danger);
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  flex: none;
 }
 
 .search-bar__input-wrap {
@@ -164,7 +166,7 @@ input {
   border-color: var(--primary);
 }
 
-/* 标签联想下拉 */
+/* 标签联想下拉（T-44 / DR-100：圆角、浮层阴影与 hover 高亮统一到新设计） */
 .tag-suggest {
   position: absolute;
   top: calc(100% + var(--space-1));
@@ -173,12 +175,12 @@ input {
   z-index: 20;
   max-height: 320px;
   margin: 0;
-  padding: var(--space-1) 0;
+  padding: var(--space-2);
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background-color: var(--bg-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-gallery);
   list-style: none;
 }
 
@@ -186,9 +188,10 @@ input {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: none;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-primary);
   text-align: left;
@@ -197,7 +200,7 @@ input {
 
 .tag-suggest__option[aria-selected='true'] .tag-suggest__item,
 .tag-suggest__item:hover {
-  background-color: var(--bg-inset);
+  background-color: var(--primary-weak);
 }
 
 .tag-suggest__name {
@@ -214,12 +217,19 @@ input {
   font-size: var(--text-xs);
 }
 
+.tag-suggest__type {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--bg-inset);
+}
+
 .tag-suggest__count {
   min-width: 56px;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-/* 搜索历史下拉（DR-055） */
+/* 搜索历史下拉（DR-055 / T-44 新样式） */
 .search-history {
   position: absolute;
   top: calc(100% + var(--space-1));
@@ -228,9 +238,9 @@ input {
   z-index: 20;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background-color: var(--bg-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-gallery);
 }
 
 .search-history__header {
@@ -263,7 +273,7 @@ input {
 .search-history__list {
   max-height: 320px;
   margin: 0;
-  padding: var(--space-1) 0;
+  padding: var(--space-2);
   overflow-y: auto;
   list-style: none;
 }
@@ -271,6 +281,11 @@ input {
 .search-history__item {
   display: flex;
   align-items: center;
+  border-radius: var(--radius-md);
+}
+
+.search-history__item:hover {
+  background-color: var(--primary-weak);
 }
 
 .search-history__query {
@@ -279,16 +294,13 @@ input {
   padding: var(--space-2) var(--space-3);
   overflow: hidden;
   border: none;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-primary);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.search-history__query:hover {
-  background-color: var(--bg-inset);
 }
 
 .search-history__remove {
@@ -394,6 +406,15 @@ input {
   border-top: 1px solid var(--border);
 }
 
+/* 02 §2.2：结果条数统计固定在瀑布末尾 */
+.masonry-grid__footer {
+  margin: 0;
+  padding: var(--space-3) var(--space-1) var(--space-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: left;
+}
+
 /* 卡片容器：打开按钮与收藏按钮平级，避免按钮嵌套（T-21） */
 .post-card {
   position: relative;
@@ -454,17 +475,9 @@ input {
   top: var(--space-2);
   left: var(--space-2);
   z-index: 10;
-  display: grid;
   width: 24px;
   height: 24px;
-  place-items: center;
-  border: none;
-  border-radius: var(--radius-sm);
-  background-color: rgba(15, 17, 21, 0.72);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  line-height: 1;
-  cursor: pointer;
+  min-height: 0;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-fast) ease-out;
@@ -477,9 +490,9 @@ input {
   pointer-events: auto;
 }
 
-.post-card__favorite:hover,
-.post-card__favorite:focus-visible,
-.post-card__favorite[data-favorited='true'] {
+.post-card__favorite:hover span,
+.post-card__favorite:focus-visible span,
+.post-card__favorite[data-favorited='true'] span {
   color: var(--warning);
 }
 
@@ -590,47 +603,8 @@ input {
   object-fit: cover;
 }
 
-/* 02 §2.2 / §6.2：rating 色点属于信息条，右上角让位给状态角标 */
-.post-card__rating {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
-}
-
-.post-card__rating[data-rating='safe'] {
-  background-color: var(--success);
-}
-
-.post-card__rating[data-rating='questionable'] {
-  background-color: var(--warning);
-}
-
-.post-card__rating[data-rating='explicit'] {
-  background-color: var(--danger);
-}
-
-.post-card__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 40px;
-  padding: 0 var(--space-3);
-  border-top: 1px solid var(--border);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-}
-
-/* 右下角：rating 色点 + 评分（02 §6.2） */
-.post-card__meta-end {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-/* T-41 / DR-097：瀑布流卡片的宽高由布局算法给出，卡片铺满槽位、图片等比不裁切；
-   信息条改为浮在底部、不占高度（T-42 再改为 hover 浮层） */
+/* T-41 / DR-097 / DR-098：瀑布流卡片的宽高由布局算法给出，卡片铺满槽位、图片等比不裁切；
+   卡片为纯图片，尺寸与画师信息由 HoverMeta 浮层承载，不占高度 */
 .post-card--fill {
   height: 100%;
   border: none;
@@ -638,26 +612,36 @@ input {
   box-shadow: none;
 }
 
-.post-card--fill .post-card__meta {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-top: none;
-  background: linear-gradient(to top, rgba(15, 17, 21, 0.62), rgba(15, 17, 21, 0));
-  color: #fff;
-}
-
-/* 空态 / 错误态 */
+/* 空态 / 错误态（T-44 / DR-100：内联 SVG 简化插画，不引用外链图片） */
 .state-view {
   display: flex;
-  max-width: 460px;
+  max-width: 420px;
   margin: auto;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-6);
+  padding: var(--space-6) var(--space-4);
   text-align: center;
+}
+
+.state-view__illustration {
+  display: block;
+  width: 96px;
+  height: 72px;
+  margin-bottom: var(--space-1);
+  color: var(--primary-text);
+  opacity: 0.75;
+}
+
+.state-view__illustration--error {
+  color: var(--danger);
+  opacity: 0.6;
+}
+
+.state-view__illustration svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .state-view__title {
@@ -697,9 +681,11 @@ input {
 }
 
 .state-view--error {
+  padding: var(--space-6);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background-color: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 /* DR-039：代理回退直连的全局提示，不遮挡页面内容；容器由 AppShell 提供 */
@@ -751,7 +737,7 @@ input {
 
 .favorites-page__title h1 {
   margin: 0;
-  font-size: var(--text-title);
+  font-size: var(--text-page-title);
   font-weight: 600;
 }
 

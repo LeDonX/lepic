@@ -20,8 +20,8 @@ export interface MasonryGridProps {
   selectedKeys?: ReadonlySet<string>;
   loading: boolean;
   onNearEnd(): void;
-  /** 02 §6.3：内容填不满视口时上报，供隐藏已看自动补页 */
-  onUnderfilled?(): void;
+  /** 02 §2.2：瀑布末尾的统计信息，如"已显示 N 条" */
+  footer?: string;
   onToggleFavorite(post: Post): void;
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 右键卡片菜单（DR-046），坐标透传给页面 */
@@ -45,7 +45,7 @@ export function MasonryGrid({
   selectedKeys,
   loading,
   onNearEnd,
-  onUnderfilled,
+  footer,
   onToggleFavorite,
   onToggleSelect,
   onContextMenu,
@@ -71,7 +71,10 @@ export function MasonryGrid({
     let starts: number[];
     if (firstPost === undefined || previousFirst === undefined) {
       starts = [0];
-    } else if (postKey(firstPost) !== postKey(previousFirst) || posts.length < previous.posts.length) {
+    } else if (
+      postKey(firstPost) !== postKey(previousFirst) ||
+      posts.length < previous.posts.length
+    ) {
       starts = [0];
     } else if (posts.length > previous.posts.length) {
       starts = [...previous.starts, previous.posts.length];
@@ -141,14 +144,6 @@ export function MasonryGrid({
     anchorRef.current = { key: postKey(post), offset: first.top - top };
   }, [layout, scrollTop, posts]);
 
-  // 02 §6.3：过滤后内容填不满视口时不会产生滚动事件，需主动上报以便自动补页
-  useEffect(() => {
-    const element = scrollRef.current;
-    // 首帧宽度未测量时布局为空，不能据此判定内容不足
-    if (element === null || layout.slots.length === 0) return;
-    if (element.scrollHeight - element.clientHeight < NEAR_END_PX) onUnderfilled?.();
-  }, [layout.height, layout.slots.length, posts.length, viewport.width, onUnderfilled]);
-
   useEffect(() => {
     return () => {
       if (frameRef.current !== 0) window.cancelAnimationFrame(frameRef.current);
@@ -213,6 +208,7 @@ export function MasonryGrid({
       >
         {loading ? '正在加载更多…' : ''}
       </div>
+      {footer === undefined ? null : <p className="masonry-grid__footer">{footer}</p>}
     </div>
   );
 }

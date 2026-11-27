@@ -114,7 +114,7 @@ booru-desktop/
 │   │   ├── image-store.ts           blob 图片缓存（最多 3 张）
 │   │   ├── hooks/useImageSnapshot.ts
 │   │   ├── pages/                   Search / Ranking / Daily / Favorites / Downloads / Settings / Diagnostics
-│   │   ├── components/              PostGrid / PostCard / SearchBar / ImageViewer / FollowsPanel / Zoom / 任务与设置组件
+│   │   ├── components/              PostGrid / PostCard / SearchBar / DetailOverlay / FollowsPanel / Zoom / 任务与设置组件
 │   │   └── styles/                  tokens.css + index.css
 │   └── shared/                      纯类型/常量/纯函数（ipc-contract、models、downloads、settings、providers、
 │                                    sites（含 `SITE_CAPABILITIES`）、proxy、rankings、selection、error-guidance、
@@ -469,6 +469,9 @@ better-sqlite3 同步执行，毫秒级。渲染层用 `Set<number>` 缓存当�
 | `downloads:list` | — | `DownloadTask[]` |
 | `network:status` | — | `Result<ProxyStatus>`（`{configured, effective, fallback, reason}`，DR-039） |
 | `diag:run` | `{site}` | `Result<DiagReport>`（`{site, ranAt, items[]}`；六项依次为 `dns` / `tcp` / `tls` / `proxy` / `cf` / `disk`，每项含 `status` / `detail` / `advice` / `durationMs`；单项失败归一化进报告，不抛错，T-34 / DR-067） |
+| `window:minimize` | — | `Result<null>`（自绘标题栏最小化，只作用于发起调用的窗口，DR-017） |
+| `window:toggleMaximize` | — | `Result<boolean>`（在最大化 / 还原之间切换并返回最新状态，DR-017） |
+| `window:close` | — | `Result<null>`（关闭发起调用的窗口，DR-017） |
 | `settings:get` | — | `Result<SettingsSnapshot>`（`{settings, defaultDownloadDir}`，DR-040） |
 | `settings:set` | `Settings`（`hostmap` / `network` / `downloads` / `providers` / `content` 全量，zod + 语义校验；`content.blacklist` 保存前归一化为小写并去重，DR-056；`providers` 的非空密钥保存前 trim，报错不回显密钥，DR-071） | `Result<SettingsSetResult>`（`{settings, defaultDownloadDir, proxyStatus, restartRequired}`；非法值返回 `CONFIG`） |
 | `settings:pick-download-dir` | `{current?}`（设置页草稿目录，可用时作为对话框起始目录，DR-061） | `Result<string \| null>`（取消返回 `null`；非法入参返回 `CONFIG`） |
@@ -490,7 +493,7 @@ better-sqlite3 同步执行，毫秒级。渲染层用 `Set<number>` 缓存当�
 
 > 上表与 `src/shared/ipc-contract.ts#IPC_CHANNELS` 一一对应（2026-11-06/T-47 核对）。`views:stats`、`cf:manualVerify` 与 `cf:status` 尚未实现（分别随查看器信息栏统计、CF 手动验证任务落地），不得提前在渲染层调用；`diag:run` 已于 T-34 落地（DR-067）。
 
-事件（主→渲染）：`downloads:progress`（`{taskId, site, postId, status, bytesDone, bytesTotal, error}`，按任务约 200ms 节流，状态变化时强制上报）、`views:updated`（`{site: SiteId | null}`，`null` 表示全部站点；清除记录成功后广播，DR-033）、`images:progress`（`{requestId, loaded, total|null}`，约 100ms 节流）、`network:status-changed`（`ProxyStatus`，代理回退后广播，DR-039）、`updates:status`（`UpdateState` 全量，每次状态变化与下载进度广播，DR-066）、`follows:updated`（`{site}`，每次关注刷新完成后广播一次，页面据此重载列表与未读计数，DR-069）。`cf:status` 为设计预留，当前无广播。
+事件（主→渲染）：`downloads:progress`（`{taskId, site, postId, status, bytesDone, bytesTotal, error}`，按任务约 200ms 节流，状态变化时强制上报）、`views:updated`（`{site: SiteId | null}`，`null` 表示全部站点；清除记录成功后广播，DR-033）、`images:progress`（`{requestId, loaded, total|null}`，约 100ms 节流）、`network:status-changed`（`ProxyStatus`，代理回退后广播，DR-039）、`updates:status`（`UpdateState` 全量，每次状态变化与下载进度广播，DR-066）、`follows:updated`（`{site}`，每次关注刷新完成后广播一次，页面据此重载列表与未读计数，DR-069）、`window:state`（`{maximized, focused, fullscreen}`，窗口状态变化与页面加载完成时推送，驱动自绘最大化 / 还原按钮，DR-017）。`cf:status` 为设计预留，当前无广播。
 
 ---
 
@@ -642,3 +645,4 @@ publish:
 | 2026-11-06 | T-59 / DR-088（会话 90）：渲染层收敛为六页导航，「榜单」页签删除（`RankingPage` 移除）；首页工具条承载 `rankings` 站点的热门/日/周/月与日期，调用既有 `posts:rankings`，不新增 IPC；`SearchPage` 不再接收 `externalQuery`，查看器标签查询直接在当前页执行 |
 | 2026-11-06 | T-60 / DR-089（会话 91）：渲染层再收敛为五页导航，「诊断」页签删除（`DiagnosticsPage` 移除）；诊断 UI 组件化为 `components/DiagnosticsPanel` 嵌入设置页末端分组，`diag:run` IPC 与主进程六项探针不变；`App.tsx` 不再挂载诊断页 |
 | 2026-11-21 | T-40 / DR-096（会话 100）：`posts:rankings` 入参由 `{site, kind, date?}` 改为 `{site, period, page?}`，`period` 为带榜类与日期/区间的判别联合（周榜 `range:{from,to}`）；`SiteAdapter.rankings(period, cursor)` 与 `buildRankingPath(period, page, limit)` 同步调整，`date:` 查询口径不变 |
+| 2026-11-27 | DR-017 落地：主窗口改 `frame: false` 并移除系统菜单，标题栏右侧自绘最小化 / 最大化 / 关闭按钮；§7 新增 `window:minimize` / `toggleMaximize` / `close` 与 `window:state` 广播 |

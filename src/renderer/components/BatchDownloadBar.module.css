@@ -30,39 +30,9 @@
 
 .ghost,
 .primary {
-  height: 30px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.ghost {
-  border: 1px solid var(--border);
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
 }
 
 .primary {
-  border: 1px solid transparent;
-  background-color: var(--primary);
-  color: #14202b; /* 强调色上的文字必须深色 */
   font-weight: 600;
-}
-
-.ghost:hover:not(:disabled),
-.primary:hover:not(:disabled) {
-  filter: brightness(0.96);
-}
-
-.ghost:disabled,
-.primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ghost:focus-visible,
-.primary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }

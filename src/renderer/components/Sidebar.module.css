@@ -4,28 +4,9 @@
   flex: none;
   flex-direction: column;
   overflow: hidden;
-  padding: 2px var(--space-2) var(--space-3) var(--space-1);
+  /* 左右内边距对称，hover / 选中底色在侧栏内居中 */
+  padding: var(--space-2) var(--space-2) var(--space-3);
   transition: width var(--sidebar-collapse) ease;
-}
-
-.brand {
-  display: flex;
-  height: 48px;
-  flex: none;
-  align-items: center;
-  padding-left: var(--space-2);
-}
-
-.appIcon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #8fc4f5, #4c8dff);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(76, 141, 255, 0.35);
 }
 
 .items {
@@ -33,6 +14,24 @@
   min-height: 0;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* 侧栏开关固定在左下角（设计图二），展开时图标左对齐，收起时居中 */
+.collapse {
+  width: 100%;
+  height: 40px;
+  flex: none;
+  justify-content: flex-start;
+  margin-top: auto;
+  padding: 0 var(--space-3);
+}
+
+.collapseIcon {
+  color: var(--text-secondary);
+}
+
+.collapse:hover .collapseIcon {
+  color: var(--text-primary);
 }
 
 .item {
@@ -45,13 +44,15 @@
   border-radius: var(--radius-lg);
   background: transparent;
   color: var(--text-primary);
-  font-size: 16px;
+  font-size: var(--text-base);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--motion-fast) ease-out,
-    color var(--motion-fast) ease-out;
+    color var(--motion-fast) ease-out,
+    padding var(--sidebar-collapse) ease,
+    gap var(--sidebar-collapse) ease;
 }
 
 .item:hover {
@@ -85,38 +86,46 @@
 }
 
 .label {
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 1;
+  transition:
+    opacity var(--motion-fast) ease-out,
+    max-width var(--sidebar-collapse) ease;
 }
 
-/* DR-095：收起 68px，只显示图标并全部居中 */
+/* DR-095：收起 68px，只显示图标。图标列与展开态保持同一左边距，
+   收起只收窄宽度并淡出文字，避免切换瞬间整列菜单跳位抖动 */
 .root[data-collapsed='true'] {
   width: var(--sidebar-collapsed-width);
-  padding-right: var(--space-1);
-}
-
-.root[data-collapsed='true'] .brand {
-  justify-content: center;
-  padding-left: 0;
-}
-
-.root[data-collapsed='true'] .item {
-  justify-content: center;
-  gap: 0;
-  padding: 0;
 }
 
 .root[data-collapsed='true'] .label {
-  display: none;
+  max-width: 0;
+  opacity: 0;
+}
+
+/* 收起态图标与 hover 底色在 68px 内居中；padding / gap 随宽度一起过渡，展开收起不跳位 */
+.root[data-collapsed='true'] .item {
+  gap: 0;
+  padding: 0 calc((var(--sidebar-collapsed-width) - 2 * var(--space-2) - 22px) / 2);
+}
+
+.root[data-collapsed='true'] .collapse {
+  padding: 0 calc((var(--sidebar-collapsed-width) - 2 * var(--space-2) - 18px) / 2);
 }
 
 /* 05 §1：动效减弱时侧栏宽度切换不做过渡 */
 @media (prefers-reduced-motion: reduce) {
-  :root[data-motion='system'] .root {
+  :root[data-motion='system'] .root,
+  :root[data-motion='system'] .root .label {
     transition: none;
   }
 }
 
-:root[data-motion='reduced'] .root {
+:root[data-motion='reduced'] .root,
+:root[data-motion='reduced'] .root .label {
   transition: none;
 }

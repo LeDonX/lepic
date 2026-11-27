@@ -55,6 +55,7 @@ import { createUpdateService, type UpdateUpdater } from '@main/update/service';
 import { CF_CLEARANCE_COOKIE } from '@shared/cf';
 import { imageHostSite } from '@shared/constants';
 import type { DownloadProgressEvent } from '@shared/downloads';
+import { createAppError } from '@shared/errors';
 import {
   type FollowsUpdatedEvent,
   IPC_CHANNELS,
@@ -63,7 +64,7 @@ import {
 } from '@shared/ipc-contract';
 import { FOLLOW_REFRESH_LIMIT } from '@shared/subscriptions';
 import type { UpdateState } from '@shared/updates';
-import { app, BrowserWindow, dialog, ipcMain, type OpenDialogOptions,shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, type OpenDialogOptions, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
 /** DR-028：图片与站点共用 session，才能继承 hostmap / cookie / 代理配置 */
@@ -320,6 +321,27 @@ export function registerIpcHandlers(): void {
     isPackaged: app.isPackaged,
     isPortable: process.env['PORTABLE_EXECUTABLE_DIR'] !== undefined,
     onStateChange: broadcastUpdateState
+  });
+
+  // 10 §4.3 / DR-017：自绘窗口按钮；只操作发起调用的窗口，找不到窗口时返回 CONFIG 而不是抛异常
+  ipcMain.handle(IPC_CHANNELS.windowMinimize, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (window === null) return { ok: false, error: createAppError('CONFIG', '窗口不可用') };
+    window.minimize();
+    return { ok: true, data: null };
+  });
+  ipcMain.handle(IPC_CHANNELS.windowToggleMaximize, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (window === null) return { ok: false, error: createAppError('CONFIG', '窗口不可用') };
+    if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
+    return { ok: true, data: window.isMaximized() };
+  });
+  ipcMain.handle(IPC_CHANNELS.windowClose, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (window === null) return { ok: false, error: createAppError('CONFIG', '窗口不可用') };
+    window.close();
+    return { ok: true, data: null };
   });
 
   ipcMain.handle(IPC_CHANNELS.postsSearch, (_event, raw: unknown) => searchPosts(raw));

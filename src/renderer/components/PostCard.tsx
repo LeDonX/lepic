@@ -2,12 +2,8 @@ import type { Post } from '@shared/models';
 import type { MouseEvent, ReactElement } from 'react';
 
 import { BadgeStack } from './BadgeStack';
-
-const RATING_LABELS: Record<Post['rating'], string> = {
-  safe: '安全',
-  questionable: '可疑',
-  explicit: '限制级'
-};
+import { IconButton } from './ui/Button';
+import { HoverMeta } from './HoverMeta';
 
 export interface PostCardProps {
   post: Post;
@@ -25,13 +21,13 @@ export interface PostCardProps {
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 提供时右键打开卡片菜单（DR-046），坐标用于定位） */
   onContextMenu?(x: number, y: number): void;
-  /** T-41：瀑布流由外层给定宽高，图片铺满整卡，信息条浮在底部、不占高度 */
+  /** T-41：瀑布流由外层给定宽高，图片铺满整卡；尺寸/画师信息改为 hover 浮层（T-42） */
   fill?: boolean;
   onOpen(post: Post): void;
 }
 
 /**
- * 02 §2.2：卡片只展示缩略图与信息条，不含网络/DB 逻辑。
+ * 02 §2.2 / DR-098：卡片为纯图片，不含网络/DB 逻辑与常显信息条，尺寸/画师由 hover 浮层展示。
  * 根节点为容器，打开按钮与收藏/多选按钮平级，避免按钮嵌套（T-21 / T-27）。
  */
 export function PostCard({
@@ -109,20 +105,7 @@ export function PostCard({
             decoding="async"
             referrerPolicy="no-referrer"
           />
-        </div>
-        <div className="post-card__meta">
-          <span>
-            {post.width}×{post.height}
-          </span>
-          <span className="post-card__meta-end">
-            <span
-              className="post-card__rating"
-              data-rating={post.rating}
-              aria-label={`分级：${RATING_LABELS[post.rating]}`}
-              title={RATING_LABELS[post.rating]}
-            />
-            <span title="评分">★ {post.score}</span>
-          </span>
+          <HoverMeta post={post} />
         </div>
       </button>
 
@@ -137,7 +120,8 @@ export function PostCard({
       />
 
       {onToggleFavorite !== undefined && !selectMode ? (
-        <button
+        <IconButton
+          size="sm"
           type="button"
           className="post-card__favorite"
           data-favorited={favorited ? 'true' : undefined}
@@ -147,7 +131,7 @@ export function PostCard({
           onClick={handleToggle}
         >
           <span aria-hidden="true">{favorited ? '★' : '☆'}</span>
-        </button>
+        </IconButton>
       ) : null}
 
       {onToggleSelect !== undefined ? (

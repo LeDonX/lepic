@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { AppShell } from './components/AppShell';
 import { PageCard } from './components/PageCard';
+import { IconButton } from './components/ui/Button';
 import { type PageId } from './navigation';
 import { DailyPage } from './pages/DailyPage';
 import { DownloadsPage } from './pages/DownloadsPage';
@@ -112,16 +113,18 @@ export function App(): ReactElement {
     proxyAlert === null ? undefined : (
       <div className="app-network-alert" role="alert">
         <span>{proxyAlert}</span>
-        <button
+        <IconButton
+          size="sm"
+          variant="ghost"
           type="button"
-          className="app-network-alert__close"
+          style={{ flex: 'none' }}
           aria-label="关闭提示"
           onClick={() => {
             setProxyAlert(null);
           }}
         >
           ×
-        </button>
+        </IconButton>
       </div>
     );
 

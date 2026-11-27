@@ -13,7 +13,7 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-title);
+  font-size: var(--text-page-title);
   font-weight: 600;
 }
 
@@ -163,54 +163,15 @@
   margin-top: var(--space-3);
 }
 
-.primaryButton {
-  height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-sm);
-  background-color: var(--primary);
-  color: var(--on-primary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.primaryButton:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.primaryButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
+.primaryButton,
 .secondaryButton,
 .dangerButton {
-  height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-inset);
-  color: var(--text-primary);
-  cursor: pointer;
+  font-size: var(--text-sm);
 }
 
-.secondaryButton:hover:not(:disabled) {
-  border-color: var(--primary);
-}
-
-.dangerButton {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.dangerButton:hover:not(:disabled) {
-  background-color: var(--danger);
-  color: var(--text-primary);
-}
-
+.primaryButton:disabled,
 .secondaryButton:disabled,
 .dangerButton:disabled {
-  cursor: not-allowed;
   opacity: 0.5;
 }
 

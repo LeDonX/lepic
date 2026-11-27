@@ -1,13 +1,12 @@
 import { BatchDownloadBar } from '@renderer/components/BatchDownloadBar';
 import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
 import { ContextMenu } from '@renderer/components/ContextMenu';
+import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { HomeToolbar } from '@renderer/components/HomeToolbar';
-import { ImageViewer } from '@renderer/components/ImageViewer';
 import { MasonryGrid } from '@renderer/components/MasonryGrid';
 import { SearchBar } from '@renderer/components/SearchBar';
-import { Switch } from '@renderer/components/Switch';
 import { type AnySiteId, isProviderSiteId } from '@shared/constants';
 import {
   describeBatchSummary,
@@ -18,14 +17,7 @@ import {
 } from '@shared/download-batch';
 import type { AppError, Result } from '@shared/errors';
 import type { Post, PostPage } from '@shared/models';
-import {
-  advanceFillProgress,
-  type FillProgress,
-  filterUnviewed,
-  INITIAL_FILL_PROGRESS,
-  isAutoFillExhausted,
-  mergePosts
-} from '@shared/posts';
+import { mergePosts } from '@shared/posts';
 import { hasProviderKey, type ProvidersConfig } from '@shared/providers';
 import {
   defaultRankingPeriod,
@@ -109,9 +101,6 @@ export function SearchPage(): ReactElement {
   // DR-055：搜索历史在挂载时读取；记录/删除/清空都由主进程返回最新列表
   const [history, setHistory] = useState<string[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
-  // 02 §2.1：隐藏已看为独立开关，不进入查询串；过滤只在渲染层派生（DR-031）
-  const [hideViewed, setHideViewed] = useState(false);
-  const [fillProgress, setFillProgress] = useState<FillProgress>(INITIAL_FILL_PROGRESS);
   // T-27：选中键为 `site:id`，与虚拟网格行回收解耦（DR-038）
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [selectionAnchor, setSelectionAnchor] = useState<string | null>(null);
@@ -136,8 +125,6 @@ export function SearchPage(): ReactElement {
   const viewedRef = useRef<ReadonlySet<number>>(new Set());
   // 同步镜像收藏集合，供乐观更新判断原状态
   const favoriteRef = useRef<ReadonlySet<number>>(new Set());
-  // 同步镜像补页进度，供视口回调在渲染前判断是否达到上限
-  const fillProgressRef = useRef<FillProgress>(INITIAL_FILL_PROGRESS);
 
   const updateViewed = useCallback(
     (updater: (previous: ReadonlySet<number>) => ReadonlySet<number>): void => {
@@ -148,11 +135,6 @@ export function SearchPage(): ReactElement {
     []
   );
 
-  const updateFillProgress = useCallback((next: FillProgress): void => {
-    fillProgressRef.current = next;
-    setFillProgress(next);
-  }, []);
-
   const updateFavorites = useCallback(
     (updater: (previous: ReadonlySet<number>) => ReadonlySet<number>): void => {
       const next = updater(favoriteRef.current);
@@ -162,9 +144,7 @@ export function SearchPage(): ReactElement {
     []
   );
 
-  // 02 §6.3：过滤只在渲染层派生，posts 保留全部已加载数据；T-27 查询级入口以可见结果为准
-  const visiblePosts = hideViewed ? filterUnviewed(posts, viewedIds) : posts;
-  const selectedPosts = visiblePosts.filter((post) => selectedKeys.has(postSelectionKey(post)));
+  const selectedPosts = posts.filter((post) => selectedKeys.has(postSelectionKey(post)));
 
   /** DR-087 / DR-088：moebooru 24 小时热门只有单页，首页选中热门时禁用翻页；期榜与 toplist 仍可翻页 */
   const homePagingAllowed = (targetSite: AnySiteId, mode: FeedMode): boolean =>
@@ -177,14 +157,14 @@ export function SearchPage(): ReactElement {
     (post: Post, shiftKey: boolean): void => {
       const key = postSelectionKey(post);
       if (shiftKey && selectionAnchor !== null) {
-        const orderedKeys = visiblePosts.map(postSelectionKey);
+        const orderedKeys = posts.map(postSelectionKey);
         setSelectedKeys((current) => selectKeyRange(current, orderedKeys, selectionAnchor, key));
         return;
       }
       setSelectedKeys((current) => toggleSelectionKey(current, key));
       setSelectionAnchor(key);
     },
-    [selectionAnchor, visiblePosts]
+    [selectionAnchor, posts]
   );
 
   const clearSelection = useCallback((): void => {
@@ -255,11 +235,10 @@ export function SearchPage(): ReactElement {
       if (event.site !== null && event.site !== site) return;
       updateViewed(() => new Set());
       updateFavorites(() => new Set());
-      updateFillProgress(INITIAL_FILL_PROGRESS);
       setViewError(null);
       setFavoriteError(null);
     });
-  }, [site, updateFavorites, updateFillProgress, updateViewed]);
+  }, [site, updateFavorites, updateViewed]);
 
   // T-50：读取图库密钥状态；失败按未配置处理，不影响其他站点
   useEffect(() => {
@@ -463,7 +442,11 @@ export function SearchPage(): ReactElement {
   );
 
   const runSearch = useCallback(
-    async (searchQuery: string, targetSite: AnySiteId, mode: FeedMode = 'search'): Promise<void> => {
+    async (
+      searchQuery: string,
+      targetSite: AnySiteId,
+      mode: FeedMode = 'search'
+    ): Promise<void> => {
       requestSeq.current += 1;
       const seq = requestSeq.current;
       pagingErrorRef.current = false;
@@ -489,7 +472,6 @@ export function SearchPage(): ReactElement {
       clearSelection();
       updateViewed(() => new Set());
       updateFavorites(() => new Set());
-      updateFillProgress(INITIAL_FILL_PROGRESS);
 
       // 收藏状态与搜索并行读取；收藏只读本地，不请求站点（T-21）
       const favoritesPromise = window.booru.listFavorites({ site: targetSite }).catch(() => null);
@@ -522,7 +504,7 @@ export function SearchPage(): ReactElement {
       // DR-085：首页（24 小时热门）不写入搜索历史
       if (mode === 'search' && searchQuery.trim() !== '') recordHistory(searchQuery);
     },
-    [recordHistory, requestPage, updateFavorites, updateFillProgress, updateViewed, clearSelection]
+    [recordHistory, requestPage, updateFavorites, updateViewed, clearSelection]
   );
 
   // DR-085：应用打开后先展示默认站点首页（yande 热门），不再停留在空状态
@@ -536,74 +518,46 @@ export function SearchPage(): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadMore = useCallback(
-    async (autoFill: boolean): Promise<void> => {
-      if (loadingRef.current || !hasMore) return;
-      // DR-085：首页模式允许空查询翻页；关键词模式仍需有效查询
-      if (submittedQuery === '' && feedMode !== 'home') return;
-      // DR-087 / DR-088：首页热门固定单页，选中热门时不再请求后续页
-      if (!homePagingAllowed(site, feedMode)) return;
-
-      const seq = requestSeq.current;
-      const nextPage = loadedPage + 1;
-      loadingRef.current = true;
-      setLoading(true);
-      setError(null);
-
-      const payload = await requestPage(submittedQuery, nextPage, seq, site, feedMode);
-      if (requestSeq.current !== seq) return;
-
-      loadingRef.current = false;
-      setLoading(false);
-      if (!payload.result.ok) {
-        setError(payload.result.error);
-        // DR-090：失败后保留错误条与重试按钮，不再随滚动自动重试
-        pagingErrorRef.current = true;
-        return;
-      }
-      pagingErrorRef.current = false;
-
-      const pagePosts = payload.result.data.posts;
-      updateViewed((previous) => withViewedIds(previous, payload.viewedIds));
-      // DR-090：站点深翻可能返回重复页；本页没有新增条目即视为到底，避免触底无限请求
-      const previousPosts = postsRef.current;
-      const merged = mergePosts(previousPosts, pagePosts);
-      postsRef.current = merged;
-      setPosts(merged);
-      setLoadedPage(nextPage);
-      setHasMore(
-        homePagingAllowed(site, feedMode) &&
-          pagePosts.length > 0 &&
-          merged.length > previousPosts.length
-      );
-
-      // 02 §6.3：只有自动补页参与"连续 5 页无未看项"的计数
-      if (autoFill) {
-        updateFillProgress(
-          advanceFillProgress(fillProgressRef.current, pagePosts.length, payload.viewedIds.length)
-        );
-      }
-    },
-    [
-      feedMode,
-      hasMore,
-      loadedPage,
-      requestPage,
-      site,
-      submittedQuery,
-      updateFillProgress,
-      updateViewed
-    ]
-  );
-
-  // 02 §6.3：过滤后视口未填满时自动请求下一页，连续 5 页无未看项即停止并提示
-  const handleUnderfilled = useCallback((): void => {
-    if (!hideViewed || loadingRef.current) return;
-    if (!hasSearched || !hasMore) return;
+  const loadMore = useCallback(async (): Promise<void> => {
+    if (loadingRef.current || !hasMore) return;
+    // DR-085：首页模式允许空查询翻页；关键词模式仍需有效查询
     if (submittedQuery === '' && feedMode !== 'home') return;
-    if (isAutoFillExhausted(fillProgressRef.current)) return;
-    void loadMore(true);
-  }, [feedMode, hasMore, hasSearched, hideViewed, loadMore, submittedQuery]);
+    // DR-087 / DR-088：首页热门固定单页，选中热门时不再请求后续页
+    if (!homePagingAllowed(site, feedMode)) return;
+
+    const seq = requestSeq.current;
+    const nextPage = loadedPage + 1;
+    loadingRef.current = true;
+    setLoading(true);
+    setError(null);
+
+    const payload = await requestPage(submittedQuery, nextPage, seq, site, feedMode);
+    if (requestSeq.current !== seq) return;
+
+    loadingRef.current = false;
+    setLoading(false);
+    if (!payload.result.ok) {
+      setError(payload.result.error);
+      // DR-090：失败后保留错误条与重试按钮，不再随滚动自动重试
+      pagingErrorRef.current = true;
+      return;
+    }
+    pagingErrorRef.current = false;
+
+    const pagePosts = payload.result.data.posts;
+    updateViewed((previous) => withViewedIds(previous, payload.viewedIds));
+    // DR-090：站点深翻可能返回重复页；本页没有新增条目即视为到底，避免触底无限请求
+    const previousPosts = postsRef.current;
+    const merged = mergePosts(previousPosts, pagePosts);
+    postsRef.current = merged;
+    setPosts(merged);
+    setLoadedPage(nextPage);
+    setHasMore(
+      homePagingAllowed(site, feedMode) &&
+        pagePosts.length > 0 &&
+        merged.length > previousPosts.length
+    );
+  }, [feedMode, hasMore, loadedPage, requestPage, site, submittedQuery, updateViewed]);
 
   const handleSubmit = (query: string): void => {
     const trimmed = query.trim();
@@ -660,17 +614,7 @@ export function SearchPage(): ReactElement {
       void runSearch(submittedQuery, site, feedMode);
       return;
     }
-    void loadMore(false);
-  };
-
-  const handleHideViewedChange = (checked: boolean): void => {
-    setHideViewed(checked);
-    // 02 §6.3：切换开关重新开始补页计数；已加载数据不丢弃，关闭即恢复完整列表
-    updateFillProgress(INITIAL_FILL_PROGRESS);
-    // 过滤范围变化后原选中项可能不可见，清空避免"选中的看不到"（DR-038/DR-039）
-    setSelectMode(false);
-    setContextMenu(null);
-    clearSelection();
+    void loadMore();
   };
 
   const handleOpenPost = (post: Post): void => {
@@ -696,17 +640,26 @@ export function SearchPage(): ReactElement {
     void runSearch(trimmed, site);
   };
 
-  // 02 §6.3：visiblePosts 已在批处理逻辑前派生，这里只做展示用计数
-  const filteredViewedCount = posts.length - visiblePosts.length;
   // T-53：能力表驱动的密钥门禁；未配置的站点统一置灰并提示
   const keyDisabledSites = SEARCH_SITE_TABS.filter((id) => !siteKeyReady(providers, id));
   // T-40 / DR-096：无榜单能力的站点（wallhaven）四项常显但禁用
   const rankingsEnabled = siteSupports(site, 'rankings');
-  const fillExhausted = isAutoFillExhausted(fillProgress);
   const showEmptyResult = hasSearched && !loading && error === null && posts.length === 0;
   const selectedEstimateLabel = formatBatchSize(estimateBatchSize(selectedPosts));
   const pendingEstimateLabel =
     pendingBatch === null ? '' : formatBatchSize(estimateBatchSize(pendingBatch));
+  // 02 §2.2：结果条数统计移到瀑布末尾展示
+  const countLabel = hasSearched
+    ? `已显示 ${posts.length} 条 · ${SITE_LABELS[site]}${feedMode === 'home' && rankingsEnabled ? ` · ${RANKING_LABELS[period.kind]}${rankingPeriodLabel}` : ''}`
+    : SITE_LABELS[site];
+  // 无提示时不渲染空容器，避免多出一段网格间距
+  const hasHints =
+    r18Filtered ||
+    blacklistFiltered > 0 ||
+    keyDisabledSites.length > 0 ||
+    viewError !== null ||
+    favoriteError !== null ||
+    historyError !== null;
 
   return (
     <main className="search-page">
@@ -736,21 +689,8 @@ export function SearchPage(): ReactElement {
         onPeriodChange={applyPeriod}
       />
 
-      <div className={styles.meta}>
-        <div className={styles.metaText}>
-          <p className={styles.count}>
-            {hasSearched
-              ? `已显示 ${visiblePosts.length} 条 · ${SITE_LABELS[site]}${feedMode === 'home' && rankingsEnabled ? ` · ${RANKING_LABELS[period.kind]}${rankingPeriodLabel}` : ''}`
-              : SITE_LABELS[site]}
-          </p>
-          {hideViewed ? (
-            <p className="search-page__filter-hint">已过滤 {filteredViewedCount} 张已看</p>
-          ) : null}
-          {fillExhausted ? (
-            <p className="search-page__filter-hint" role="status">
-              已跳过 {fillProgress.skipped} 张已看过的图片
-            </p>
-          ) : null}
+      {hasHints ? (
+        <div className={styles.hints}>
           {r18Filtered ? <p className="search-page__r18-hint">已过滤 R18（设置中可开启）</p> : null}
           {blacklistFiltered > 0 ? (
             <p className="search-page__filter-hint" role="status">
@@ -778,14 +718,7 @@ export function SearchPage(): ReactElement {
             </p>
           ) : null}
         </div>
-        {/* 02 §2.1：隐藏已看开关移到结果计数行右侧 */}
-        <Switch
-          checked={hideViewed}
-          label="隐藏已看"
-          disabled={!hasSearched}
-          onChange={handleHideViewedChange}
-        />
-      </div>
+      ) : null}
 
       {batchNotice !== null ? (
         <p className="search-page__batch-notice" role="status">
@@ -814,7 +747,7 @@ export function SearchPage(): ReactElement {
           <ErrorState error={error} onRetry={handleRetry} />
         ) : posts.length > 0 ? (
           <MasonryGrid
-            posts={visiblePosts}
+            posts={posts}
             viewedIds={viewedIds}
             favoritedIds={favoriteIds}
             selectedKeys={selectedKeys}
@@ -822,9 +755,9 @@ export function SearchPage(): ReactElement {
             onNearEnd={() => {
               // DR-090：追页失败后不再随滚动自动重试，等用户点错误条上的重试
               if (pagingErrorRef.current) return;
-              void loadMore(false);
+              void loadMore();
             }}
-            onUnderfilled={handleUnderfilled}
+            footer={countLabel}
             onToggleFavorite={toggleFavorite}
             onToggleSelect={selectMode ? handleToggleSelect : undefined}
             onContextMenu={handleCardContextMenu}
@@ -896,7 +829,7 @@ export function SearchPage(): ReactElement {
       ) : null}
 
       {viewerIndex !== null && posts[viewerIndex] !== undefined ? (
-        <ImageViewer
+        <DetailOverlay
           posts={posts}
           index={viewerIndex}
           favorited={favoriteIds.has(posts[viewerIndex].id)}

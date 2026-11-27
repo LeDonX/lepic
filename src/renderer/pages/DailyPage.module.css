@@ -16,14 +16,8 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-title);
+  font-size: var(--text-page-title);
   font-weight: 600;
-}
-
-.subtitle {
-  margin: var(--space-1) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
 }
 
 .actionError {
@@ -37,29 +31,43 @@
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  overflow-y: auto;
 }
 
+/* DR-116：8 张壁纸固定 4×2 铺满内容区，行列随窗口等分、不留空白 */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  padding-bottom: var(--space-2);
 }
 
 .card {
   display: flex;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background-color: var(--bg-surface);
   box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out;
+}
+
+.card:hover {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-gallery);
 }
 
 .cardOpen {
-  display: block;
+  display: flex;
   width: 100%;
+  min-height: 0;
+  flex: 1;
   padding: 0;
   border: none;
   background: none;
@@ -68,7 +76,8 @@
 
 .cardImage {
   display: block;
-  aspect-ratio: 16 / 9;
+  flex: 1;
+  min-height: 0;
   background-color: var(--bg-inset);
 }
 
@@ -81,9 +90,10 @@
 
 .cardMeta {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
 
 .cardDate {
@@ -99,5 +109,5 @@
   color: var(--text-secondary);
   font-size: var(--text-xs);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }

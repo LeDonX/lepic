@@ -32,10 +32,15 @@ export function AppShell({
     <>
       <GlassBackground />
       <div className={styles.shell}>
-        <TitleBar collapsed={collapsed} onToggleSidebar={onToggleSidebar} />
+        <TitleBar />
         {alert !== undefined ? <div className={styles.alert}>{alert}</div> : null}
         <div className={styles.body}>
-          <Sidebar activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
+          <Sidebar
+            activePage={activePage}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+            onToggleSidebar={onToggleSidebar}
+          />
           <div className={styles.content}>{children}</div>
         </div>
       </div>

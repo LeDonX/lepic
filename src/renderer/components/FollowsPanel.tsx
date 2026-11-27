@@ -1,6 +1,6 @@
+import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
-import { ImageViewer } from '@renderer/components/ImageViewer';
 import { PostCard } from '@renderer/components/PostCard';
 import { type AnySiteId, type SiteId } from '@shared/constants';
 import type { AppError } from '@shared/errors';
@@ -15,6 +15,8 @@ import {
 import type { FormEvent, ReactElement, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Button } from './ui/Button';
+import { SegmentedControl } from './ui/SegmentedControl';
 import styles from './FollowsPanel.module.css';
 
 type FollowView = 'timeline' | 'tags';
@@ -345,10 +347,10 @@ export function FollowsPanel({
           />
         ))}
         {overflow ? (
-          <button type="button" className={styles.moreTile} onClick={onExpand}>
+          <Button type="button" className={styles.moreTile} onClick={onExpand}>
             <span className={styles.moreTitle}>{expandLabel}</span>
             <span className={styles.moreMeta}>共 {entries.length} 张</span>
-          </button>
+          </Button>
         ) : null}
       </div>
     );
@@ -409,7 +411,9 @@ export function FollowsPanel({
                   ) : null}
                   <span className={styles.sectionMeta}>{dayGroup.entries.length} 张</span>
                   {dayExpanded ? (
-                    <button
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       type="button"
                       className={styles.sectionAction}
                       onClick={() => {
@@ -417,7 +421,7 @@ export function FollowsPanel({
                       }}
                     >
                       收起
-                    </button>
+                    </Button>
                   ) : null}
                 </header>
                 {renderEntries(dayGroup.entries, dayExpanded, () => {
@@ -447,24 +451,30 @@ export function FollowsPanel({
                   </span>
                 ) : null}
                 <span className={styles.sectionMeta}>{group.entries.length} 张</span>
-                <button
+                <Button
+                  size="sm"
+                  variant="ghost"
                   type="button"
                   className={styles.sectionAction}
                   disabled={group.subscription.unreadCount === 0 || markingTag !== null}
                   onClick={() => handleMarkGroupRead(tag)}
                 >
                   {markingTag === tag ? '处理中…' : '全部已读'}
-                </button>
-                <button
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
                   type="button"
                   className={styles.sectionAction}
                   disabled={pending !== null}
                   onClick={() => handleRemove(tag)}
                 >
                   取消关注
-                </button>
+                </Button>
                 {tagExpanded ? (
-                  <button
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     type="button"
                     className={styles.sectionAction}
                     onClick={() => {
@@ -472,7 +482,7 @@ export function FollowsPanel({
                     }}
                   >
                     收起
-                  </button>
+                  </Button>
                 ) : null}
               </header>
               {posts.length > 0 ? (
@@ -492,22 +502,18 @@ export function FollowsPanel({
   return (
     <div className={styles.panel}>
       <div className={styles.toolbar}>
-        <span className="site-tabs" role="group" aria-label="关注视图">
-          {(['timeline', 'tags'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="site-tabs__item"
-              aria-pressed={view === value}
-              onClick={() => {
-                setView(value);
-                setExpanded(null);
-              }}
-            >
-              {VIEW_LABELS[value]}
-            </button>
-          ))}
-        </span>
+        <SegmentedControl
+          aria-label="关注视图"
+          value={view}
+          options={(['timeline', 'tags'] as const).map((value) => ({
+            value,
+            label: VIEW_LABELS[value]
+          }))}
+          onValueChange={(value) => {
+            setView(value);
+            setExpanded(null);
+          }}
+        />
 
         <form className={styles.addForm} onSubmit={handleAdd}>
           <input
@@ -520,19 +526,20 @@ export function FollowsPanel({
               setNewTag(event.target.value);
             }}
           />
-          <button type="submit" className={styles.primaryButton} disabled={pending !== null}>
+          <Button size="sm" variant="primary" type="submit" className={styles.primaryButton} disabled={pending !== null}>
             {pending === 'add' ? '添加中…' : '添加关注'}
-          </button>
+          </Button>
         </form>
 
-        <button
+        <Button
+          size="sm"
           type="button"
           className={styles.refreshButton}
           disabled={pending !== null || !hasFollows}
           onClick={handleRefresh}
         >
           {pending === 'refresh' ? '刷新中…' : '刷新'}
-        </button>
+        </Button>
       </div>
 
       {actionError !== null ? (
@@ -551,7 +558,7 @@ export function FollowsPanel({
       </div>
 
       {viewer !== null && viewerPost !== undefined ? (
-        <ImageViewer
+        <DetailOverlay
           posts={viewer.posts}
           index={viewer.index}
           favorited={favoriteIds.has(viewerPost.id)}

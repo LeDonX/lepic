@@ -47,39 +47,9 @@
 
 .cancel,
 .confirm {
-  height: 32px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.cancel {
-  border: 1px solid var(--border);
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
 }
 
 .confirm {
-  border: 1px solid transparent;
-  background-color: var(--primary);
-  color: #14202b; /* 05 / 项目约束：强调色上的文字必须深色 */
   font-weight: 600;
-}
-
-.cancel:hover:not(:disabled),
-.confirm:hover:not(:disabled) {
-  filter: brightness(0.96);
-}
-
-.cancel:disabled,
-.confirm:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.cancel:focus-visible,
-.confirm:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }

@@ -16,7 +16,7 @@
 窗口层（玻璃背景，无独立侧栏卡片）
 ├── 亮色渐变底 + 3 个缓慢移动的光斑
 ├── 左侧菜单：首页 / 每日壁纸 / 收藏 / 下载 / 设置
-├── 标题栏 42px：侧栏展开 / 收起 + 窗口按钮
+├── 标题栏 42px：拖拽区 + 窗口按钮；侧栏展开 / 收起在左下角
 └── 内容层：右侧一张不透明白卡
     ├── 首页工具栏：站点下拉 → 标签搜索 → 热门 / 日 / 周 / 月 → 时间控件
     └── 图片网格：纵向滚动 + 跨列瀑布流
@@ -25,7 +25,7 @@
 外壳要点（DR-093 ~ DR-095）：
 
 - 明暗双主题，本期只实现亮色；暗色入口置灰并标注「即将支持」。亮色含两套底色预设（设计稿粉紫蓝渐变、中性白灰 `#fdfbfb → #ebedee`），可一键切换并持久化。
-- 左侧菜单直接位于玻璃背景上，无独立侧栏卡片、无搜索项；展开 180px、收起 64–76px，展开 / 收起按钮在标题栏右侧并记忆状态，窗口 < 1100px 时自动收起。
+- 左侧菜单直接位于玻璃背景上，无独立侧栏卡片、无搜索项；展开 148px、收起 64–76px，展开 / 收起按钮在侧栏左下角并记忆状态，窗口 < 1100px 时自动收起。
 - 右侧为一张不透明白卡，随侧栏宽度联动；标题栏 42px，窗口默认 1080×720、最小 800×560 不变。
 - 首页工具条顺序固定（站点 → 搜索 → 榜单 → 时间），永远单行；排序 / 评级 / R18 / 最小分辨率不进入工具栏，能力与代码保留。
 - 入口仍由 `SITE_CAPABILITIES` 能力表驱动：搜索 3 站（yande / konachan / wallhaven）、榜单 2 站（yande / konachan）、收藏与每日壁纸按各自能力展示（DR-070 / 077，pexels 已移除）。
@@ -35,7 +35,7 @@
 | 页面 | 入口 | 主要内容 |
 |---|---|---|
 | 首页（搜索 + 榜单） | 默认 | 白卡内工具栏（站点下拉、标签搜索、热门/日/周/月、时间控件）+ 跨列瀑布流网格 |
-| 每日壁纸 | 侧栏 | Bing 最近 8 天壁纸卡片、日期与版权，查看与下载（布局保持不变） |
+| 每日壁纸 | 侧栏 | Bing 最近 8 天壁纸卡片、日期与版权，查看与下载；8 张固定 4×2 等分铺满内容区，图片裁切填充（DR-116） |
 | 详情 | 点击卡片 | 页面内覆盖面板：大图、信息栏、底部队列、左右切换；控件 1s 后自动隐藏（§5.0） |
 | 收藏 | 侧栏 | 本地收藏网格 / 关注动态，保持纵向时间轴 |
 | 下载 | 侧栏 | 任务列表、进度、失败重试 |
@@ -72,7 +72,7 @@
 
 - 时间控件形态随榜单切换，但控件宽度预留、不挤压其它控件；热门 → 日 / 周 / 月再切回，工具栏整体不位移。
 - 窗口缩到 800px 时按比例压缩搜索框与字号，站点下拉与榜单项收窄，**不隐藏任何控件**，不出现横向滚动。
-- 隐藏入口（DR-096）：排序、评级、R18、最小分辨率筛选**不进入工具栏**；「隐藏已看」开关移到结果计数行右侧，R18 过滤提示以结果区顶部小字保留，能力与代码（`resolutionFilter` / `applyR18Filter`）保留，入口后续由设置页或右键菜单承载。
+- 隐藏入口（DR-096）：排序、评级、R18、最小分辨率筛选**不进入工具栏**；「隐藏已看」开关入口已移除（过滤与补页代码保留），R18 / 黑名单 / 密钥提示以结果区顶部小字保留；能力与代码（`resolutionFilter` / `applyR18Filter`）保留，入口后续由设置页或右键菜单承载。
 - 首页：启动即以默认站点（yande）的 24 小时热门填充结果区；空查询提交同样加载当前站点首页（DR-087）；首页不写入搜索历史（DR-085）。
 
 ### 2.2 结果区：纵向跨列瀑布流（DR-097 / DR-098）
@@ -91,7 +91,7 @@
 - 纯图片 + 12px 圆角，无信息条；左上 ★ 常显，右上角状态角标与多选勾选框在 hover / focus-within 时显示；已看仅变暗（`opacity .55` + `saturate .8`），hover 恢复；多选与右键菜单规则不变（DR-039 / DR-047 / DR-048）。
 - hover 浮层：卡片底部渐变上显示「宽 × 高」，该帖存在 `type=artist` 标签时追加显示首个画师；不显示站点名；浮层覆盖在图片上，不改变卡片尺寸与网格布局。
 - 卡片只加载 `preview_url`，sample 与原图由详情打开时按需加载（DR-028），网格不做悬停预取。
-- 结果计数行：`共 N 条 · 已显示 M 条` 使用 12px 小字；首页不再显示大标题。
+- 结果条数统计放在瀑布末尾（加载槽之后），`已显示 N 条 · 站点 · 榜单` 使用 12px 小字；结果区顶部不再保留计数行，首页不显示大标题。
 
 ### 2.3 分页策略
 
@@ -171,7 +171,9 @@ R18 关闭时，若用户未显式写 `rating:`，自动附加 `-rating:e`，并
 ### 5.0 形态与自动隐藏（2026-11-20 新设计，DR-099）
 
 - 详情改为**页面内覆盖面板**：侧栏与外壳仍在，不再使用独立全屏模态；面板覆盖右侧白卡区域。
-- 打开时顶部工具栏、右侧信息栏、底部图片队列与左右箭头**一起显示**，1s 后一起淡出隐藏；鼠标靠近任意边缘（四边与四角）时全部重新出现；切换图片沿用当前的显隐状态，不重新计时。
+- 图片在整块白卡内水平、垂直居中；右侧信息栏、底部图片队列与左右箭头都是浮在图片上层的覆盖控件，不占用图片区尺寸（DR-109）；不设顶部信息条（DR-110）。
+- 右侧信息栏与底部图片队列**仅在鼠标靠近其本体时显示**（各自以控件矩形外扩约 24px 为触发区），指针移出热区即隐藏，鼠标在图片中部移动不会弹出；左右箭头保持常显；切换图片不改变当前悬停状态（DR-110 / DR-111）。
+- 白卡顶部居中提供液态玻璃圆形关闭按钮（`×`，48px），指针进入顶部约 96px 区域时出现、移出即隐藏，点击退出详情；按钮通过背景模糊、内高光与深色轮廓投影，保证白色图片上仍可辨识（DR-112 / DR-113）。
 - 图片先用缩略图占位，原图仍只在下载时获取（§5.1 / DR-104）；缩放 / 拖动、下载格式菜单、收藏、关注标签、已下载态与快捷键全部保留（§5.1 ~ §5.3）。
 
 ### 5.1 打开流程
@@ -187,10 +189,10 @@ R18 关闭时，若用户未显式写 `rating:`，自动附加 `-rating:e`，并
 
 ### 5.2 布局
 
-- 图片区居中，支持滚轮缩放（以鼠标为锚点）、拖动、双击复位。缩放范围为默认适应尺寸的 100%–400%：可放大，但不能缩小到比默认更小；缩到 100% 等价于重置缩放（偏移一并归零）。
+- 图片区以整块白卡为基准水平、垂直居中，支持滚轮缩放（以鼠标为锚点）、拖动、双击复位。缩放范围为默认适应尺寸的 100%–400%：可放大，但不能缩小到比默认更小；缩到 100% 等价于重置缩放（偏移一并归零）。
 - 拖动有边界：放大后最多拖到图片四边与预览区四边对齐，不能无限拖出预览区；100% 时偏移始终为 0。
-- 右侧信息栏（随 §5.0 自动隐藏，不再单独收起）：尺寸、文件大小、评分、rating、来源、上传时间、标签（点击即搜，标签 chip 旁另有「＋关注」/「已关注」按钮，DR-069）、操作按钮（下载 / 收藏）。"复制链接"与"在浏览器打开"尚未实现（DR-024）。
-- 底部图片队列与左右箭头同属 §5.0 的自动隐藏控件组。
+- 右侧信息栏覆盖在图片右侧上方，仅在鼠标靠近信息栏本体（外扩约 24px）时显示（不再单独收起），宽度约 260px：常驻只显示尺寸、文件大小与标签；评分 / 分级 / 上传时间 / 来源收进「更多信息」二级菜单；收藏、打开所在文件夹与下载固定在右下角，下载格式菜单向上展开（DR-115）。
+- 底部图片队列水平居中并浮在图片下缘，鼠标靠近队列本体（外扩约 24px）时显示；左右箭头常显，信息栏出现时右侧箭头左移到信息栏左侧，保持完整可见与可点击（DR-110 / DR-111 / DR-114）。
 - 来源字段多源差异（T-53 / DR-084）：Bing 显示版权文案；yande / konachan / wallhaven 显示「来源」。来源含 URL 时可点击外链。
 - 底部：`已看 3 次 · 首次 2026-11-01`。
 
@@ -239,6 +241,8 @@ R18 关闭时，若用户未显式写 `rating:`，自动附加 `-rating:e`，并
 - 加载态用骨架块，不使用"已看"样式，避免误判。
 
 ### 6.3 "隐藏已看"过滤
+
+> 当前版本已移除该过滤的界面入口（开关）；过滤与自动补页代码保留，入口恢复前恒为关闭。
 
 本地状态，服务器无感知，因此需**自动补页**：
 
@@ -412,13 +416,13 @@ files.konachan.com    104.21.4.105
 
 | 项 | 值 |
 |---|---|
-| 主题 | **亮色为默认**；暗色入口置灰并标注「即将支持」（DR-093）。亮色两套底色预设可一键切换并持久化：设计稿粉紫蓝渐变、中性白灰 `#fdfbfb → #ebedee` |
+| 主题 | **亮色为默认**；暗色入口置灰并标注「即将支持」（DR-093）。亮色两套底色预设可一键切换并持久化：设计稿渐变 `linear-gradient(135deg, #F6DCC5 0%, #F5E0E9 35%, #DCD8FA 70%, #C9E3FA 100%)`、中性白灰 `linear-gradient(135deg, #FDFBFB, #EBEDEE)`（`data-bg-preset='neutral'`） |
 | 主色 | `#B9DDFF`，其上文字 `#14202B`；浅底链接 / 图标 `#2A6F9F`；hover / active `#A6D2FB` / `#8FC4F5`；focus ring `#3D8FD1` |
-| 字体 | 微软雅黑 / 系统无衬线；菜单 16px、工具栏与输入 14px、辅助信息 12px；首页不设大标题，其它页主标题 24px |
-| 间距 | 4 的倍数；白卡圆角 20–24px、内边距 24–28px；卡片圆角 12px、控件圆角 8px、角标圆角 4px；网格间距统一 14px |
-| 栅格 | 纵向跨列瀑布流：基准列宽按容器等分（约 240px 起，1600 宽约 5 列、1080 约 4 列、800 约 3 列），跨度 1/2/3 列；高度按原图比例，不裁切、不夹紧 |
-| 外壳 | 标题栏 42px；侧栏直接位于玻璃背景上、无卡片，展开 180px / 收起 64–76px，< 1100px 自动收起；右侧一张不透明白卡随侧栏联动；窗口默认 1080×720、最小 800×560 不变；不使用装饰性山形图案 |
-| 背景 | 亮色渐变 + 3 个光斑（550 / 600 / 500px、`blur(100px)`、`opacity .7`、橘 / 蓝 / 粉、16 / 20 / 14s，位移 120~160px 并带 `scale(.85~1.2)`，只动 `transform`），参数照搬 fund-tracker `login.css`；动效三档：跟随系统（默认）/ 减少动态效果 / 完整动效（DR-102）；不使用壁纸图片 |
+| 字体 | 内置 MiSans VF（小米，缺字回退系统无衬线）；基础 15px（`--text-base`）、次要 / 工具栏 13px（`--text-sm`）、元信息 11px（`--text-xs`）、面板标题 18px（`--text-title`）、非首页主标题 24px（`--text-page-title`）；首页不设大标题 |
+| 间距 | 4 的倍数：`--space-1/2/3/4/6` = 4 / 8 / 12 / 16 / 24px；白卡圆角 22px（`--radius-xl`）、内边距 24–28px；卡片圆角 12px（`--radius-lg`）、控件圆角 8px（`--radius-md`）、角标圆角 4px（`--radius-sm`）；网格间距统一 14px |
+| 栅格 | 纵向跨列瀑布流：基准列宽按容器等分（240px 基准、3–6 列；1600 宽约 6 列、1440 约 5 列、1080 约 4 列、800 约 3 列），跨度 1/2/3 列；高度按原图比例，不裁切、不夹紧 |
+| 外壳 | 标题栏 42px；侧栏直接位于玻璃背景上、无卡片，展开 148px / 收起 68px（`--sidebar-collapsed-width`），< 1100px 自动收起；右侧一张不透明白卡随侧栏联动；窗口默认 1080×720、最小 800×560 不变；不使用装饰性山形图案 |
+| 背景 | 亮色渐变 + 3 个光斑（550 / 600 / 500px、`blur(100px)`、`opacity .7`、`rgba(255,130,0,.35)` 橘 / `rgba(0,120,255,.28)` 蓝 / `rgba(255,45,85,.28)` 粉、16 / 20 / 14s，位移 120~160px 并带 `scale(.85~1.2)`，只动 `transform`），参数照搬 fund-tracker `login.css`；动效三档：跟随系统（默认）/ 减少动态效果 / 完整动效（DR-102）；不使用壁纸图片 |
 
 ---
 
@@ -439,29 +443,32 @@ files.konachan.com    104.21.4.105
 | 布局 | `AppShell` | 玻璃背景 + 侧栏 + 标题栏 + 右侧白卡容器 | 不含业务请求 |
 | 布局 | `GlassBackground` | 渐变底 + 3 个光斑（`prefers-reduced-motion` 停用） | 不只动 opacity / transform |
 | 布局 | `Sidebar` | 五项菜单、展开/收起、状态记忆、< 1100px 自动收起 | 不加独立卡片背景、不放搜索项 |
-| 布局 | `TitleBar` | 拖拽区、侧栏开关、窗口按钮 | 不承载业务操作 |
+| 布局 | `TitleBar` | 拖拽区、窗口按钮 | 不承载业务操作 |
 | 页面 | `PageCard` | 各页统一的不透明白卡容器（圆角、描边、内边距） | 不在内部再套第二层卡片 |
 | 首页 | `HomeToolbar` | 固定顺序四项、单行不换行 | 不新增排序/评级/R18/分辨率入口 |
 | 首页 | `SiteSelect` / `RankingTabs` / `TimeControl` | 站点下拉、榜单分段、时间控件（禁用态常显） | 时间控件不得隐藏或改变占位 |
-| 页面 | `DailyPage` | Bing 每日壁纸 8 张卡片、日期与版权、查看与下载；首次激活才请求 | 不占用搜索页、不轮询 |
+| 页面 | `DailyPage` | Bing 每日壁纸 8 张卡片固定 4×2 铺满内容区（图片裁切填充、无留白）、日期与版权、查看与下载；首次激活才请求 | 不占用搜索页、不轮询；Bing 仅保留最近 8 天，不做月份选择 |
 | 搜索 | `SearchBar` + `TagChip` | 输入、chip 增删、提交 | 不解析语法（交给主进程） |
 | 列表 | `MasonryGrid` | 纵向跨列瀑布流：skyline 排布、可视区间虚拟化、触底加载、过滤补页 | 不做行虚拟化、不裁切/拉伸卡片 |
+| 列表 | `PostGrid` | 行虚拟化等高网格，收藏页纵向时间轴与关注列表复用 | 不等高 / 不裁切场景只用 `MasonryGrid`，两套网格不混用 |
 | 列表 | `PostCard` | 纯图片卡片、角标、hover 浮层 | 不加信息条 / 内边距，不含网络/DB 逻辑 |
 | 列表 | `HoverMeta` | 浮层显示「宽 × 高」与可选画师 | 不显示站点名、不改变布局 |
 | 列表 | `BadgeStack` | ✓ / ↓ / ★ 组合渲染 | 顺序固定，不随状态重排 |
-| 列表 | `SkeletonCard` / `LoadMoreBar` | 加载态 | 不使用已看样式 |
+| 列表 | `SkeletonCard` / `LoadMoreBar` | 加载态（暂未实现，加载提示为文本槽位） | 不使用已看样式 |
 | 详情 | `DetailOverlay` / `ZoomLayer` | 页面内覆盖面板、缩放、拖动、切图、1s 自动隐藏 | 不缓存超过 3 张 |
 | 详情 | `DetailInfoPanel` / `DetailQueue` / `TagList` | 元信息、底部图片队列、标签点击搜索 | 不直接发请求 |
+| 详情 | `ImageProgress` | 字节级进度条：查看器 sample 载入与下载进度 | 无总长时退化为不确定进度，不伪造百分比 |
 | 收藏 | `FollowsPanel` | 关注动态：双视图、添加/刷新/全部已读/取消关注 | 不直接读数据库，走 `BooruApi` |
 | 下载 | `TaskRow` / `TaskList` / `ProgressBar` | 任务展示与控制 | 不轮询，用事件 |
 | 下载 | `BatchDownloadBar` | 悬浮展示选中数量、预估体积与批量操作 | 固定定位、不占结果页布局（DR-046） |
 | 通用 | `ContextMenu` | 卡片右键菜单（当前为"多选"） | 固定定位、点击空白 / Esc / 滚动关闭 |
 | 通用 | `EmptyState` / `ErrorState` | 空态与错误态 | 错误文案不暴露技术细节（详情折叠） |
-| 通用 | `ConfirmDialog` / `Toast` / `Switch` / `Select` / `DatePicker` | 基础交互 | 不自造第二套 |
+| 通用 | `ConfirmDialog` / `Toast` / `Switch` / `Select` / `DatePicker` | 基础交互（`Toast` / `Select` / `DatePicker` 暂未实现） | 不自造第二套 |
 | 设置 | `SettingsSection` / `IpMapEditor` | 分组与映射编辑 | 改动后必须提示重启 |
+| 设置 | `DiagnosticsPanel` | 设置页末端诊断分组：站点切换、六项探测、逐项建议与复制报告 | 只读、不主动触发 CF 挑战 |
 
-> 已落地（2026-11-06/T-47 增补）：`PostGrid` / `PostCard` / `BadgeStack` / `ImageViewer` / `ZoomLayer` / `InfoPanel` / `TagList` / `FollowsPanel` / `TaskRow` / `TaskList` / `ProgressBar` / `BatchDownloadBar` / `ContextMenu` / `EmptyState` / `ErrorState` / `ConfirmDialog` / `Switch` / `SettingsSection` / `IpMapEditor` / `SearchBar`（chip 内联）。
-> 2026-11-20 新设计（T-38 ~ T-45）：`PostGrid` 由 `MasonryGrid` 取代、`ImageViewer` 由 `DetailOverlay` 取代，`InfoPanel` 拆为 `DetailInfoPanel` / `DetailQueue`；`AppShell` / `Sidebar` / `TitleBar` / `GlassBackground` / `PageCard` / `HomeToolbar` 为新建（`HomeToolbar` / `SiteSelect` / `RankingTabs` / `TimeControl` 已于 T-40 落地）。`SkeletonCard` / `LoadMoreBar` / `Toast` / `Select` / `DatePicker` 仍未实现（加载条为文本槽位，时间控件用原生输入）。新增前仍需先在此登记。
+> 已落地（2026-11-06/T-47 增补，2026-11-27/T-45 核对）：`PostGrid`（收藏页）/ `PostCard` / `BadgeStack` / `ZoomLayer` / `TagList` / `FollowsPanel` / `TaskRow` / `TaskList` / `ProgressBar` / `BatchDownloadBar` / `ContextMenu` / `EmptyState` / `ErrorState` / `ConfirmDialog` / `Switch` / `SettingsSection` / `IpMapEditor` / `SearchBar`（chip 内联）/ `ImageProgress` / `DiagnosticsPanel`。
+> 2026-11-20 新设计（T-38 ~ T-45，2026-11-27 核对）：搜索结果区由 `MasonryGrid` 承载，`PostGrid` 保留给收藏页纵向时间轴；查看器由 `DetailOverlay` 承载，原 `InfoPanel` 拆为 `DetailInfoPanel` / `DetailQueue`；`AppShell` / `Sidebar` / `TitleBar` / `GlassBackground` / `PageCard` / `HomeToolbar` 为新建（`HomeToolbar` / `SiteSelect` / `RankingTabs` / `TimeControl` 已于 T-40 落地）。`SkeletonCard` / `LoadMoreBar` / `Toast` / `Select` / `DatePicker` 仍未实现（加载条为文本槽位，时间控件用原生输入）。新增前仍需先在此登记。
 
 ### 14.2 Design Token
 
@@ -472,28 +479,29 @@ files.konachan.com    104.21.4.105
 | 颜色 | `bg-inset`（亮 / 暗） | `#EEF0F4` / `#0B0D11` |
 | 颜色 | `border`（亮 / 暗） | `#E5E7EB` / `#242833` |
 | 颜色 | `text-primary` / `text-secondary` / `text-disabled`（亮） | `#252936` / `#9298A6` / `#B8BEC8` |
-| 颜色 | `text-primary` / `text-secondary`（暗） | `#E6E9EF` / `#8A93A6` |
-| 颜色 | `primary` / `on-primary` | `#B9DDFF` / `#14202B` |
+| 颜色 | `text-primary` / `text-secondary` / `text-disabled`（暗） | `#E6E9EF` / `#8A93A6` / `#5C6475` |
+| 颜色 | `muted` | `#9298A6`（暗 `#6B7C93`） |
+| 颜色 | `primary` / `on-primary` | `#B9DDFF` / `#14202B`（暗 `#4C8DFF` / `#FFFFFF`，暂不可选） |
 | 颜色 | `primary-hover` / `primary-active` | `#A6D2FB` / `#8FC4F5` |
 | 颜色 | `primary-weak` | `rgba(185,221,255,0.32)` |
 | 颜色 | `primary-text` | `#2A6F9F` |
 | 颜色 | `focus-ring` | `#3D8FD1` |
-| 颜色 | `bg-orb-1` / `bg-orb-2` / `bg-orb-3`（亮） | `#F6C9A8`（橘）/ `#C9E3FA`（蓝）/ `#F5D0E0`（粉），尺寸 550 / 600 / 500px，`blur(100px)`，`opacity .7` |
+| 颜色 | `bg-orb-1` / `bg-orb-2` / `bg-orb-3`（亮） | `rgba(255,130,0,.35)`（橘）/ `rgba(0,120,255,.28)`（蓝）/ `rgba(255,45,85,.28)`（粉），尺寸 550 / 600 / 500px，`blur(100px)`，`opacity .7` |
 | 颜色 | `bg-orb-1..3`（暗） | 预留；暗色落地时再校准 |
 | 颜色 | `success` / `warning` / `danger`（亮） | `#16A34A` / `#D97706` / `#E5484D` |
 | 颜色 | `success` / `warning` / `danger`（暗） | `#3FA96B` / `#D9A441` / `#FF6B6B` |
-| 间距 | `space-1..6` | 4 / 8 / 12 / 16 / 24 / 32 |
-| 圆角 | `radius-sm` / `radius-md` / `radius-lg` / `radius-xl` | 4px / 8px / 12px / 20–24px（白卡） |
-| 字号 | `text-hint` / `base` / `menu` / `title` | 12 / 14 / 16 / 24 |
+| 间距 | `space-1` / `space-2` / `space-3` / `space-4` / `space-6` | `4px` / `8px` / `12px` / `16px` / `24px` |
+| 圆角 | `radius-sm` / `radius-md` / `radius-lg` / `radius-xl` | `4px` / `8px` / `12px` / `22px`（白卡） |
+| 字号 | `text-xs` / `text-sm` / `text-base` / `text-title` / `text-page-title` | `11px` / `13px` / `15px` / `18px` / `24px`（非首页主标题） |
 | 阴影 | `shadow-card` / `shadow-gallery` | `0 2px 8px rgba(15,17,21,.08)` / 白卡 `0 8px 30px rgba(15,17,21,.08)` |
-| 尺寸 | `titlebar-height` / `sidebar-width` / `sidebar-collapsed-width` | 42px / 180px / 68px |
-| 栅格 | `masonry-gap` / `masonry-base-column` / `masonry-span-max` | 14px / 240px（等分，不夹紧）/ 3 |
-| 栅格 | `promote-height-cap` / `promote-ratio-threshold` | `min(内容区可视高 × 60%, 520px)` / 2.4 |
+| 尺寸 | `titlebar-height` / `sidebar-width` / `sidebar-collapsed-width` | 42px / 148px / 68px |
+| 栅格 | `masonry-gap` / `masonry-base-column` / `masonry-span-max` | 14px / 240px（等分，不夹紧）/ 3（常量：`shared/layout-metrics.ts`） |
+| 栅格 | `promote-height-cap` / `promote-ratio-threshold` | `min(内容区可视高 × 60%, 520px)` / 2.4（常量同上） |
 | 白卡 | `gallery-card-bg` / `gallery-card-border` / `gallery-card-padding` | `#FFFFFF` / `#F0F1F5` / 24–28px |
-| 背景 | `bg-preset-design` / `bg-preset-neutral` | `#F6DCC5` / `#F5E0E9` / `#DCD8FA` / `#C9E3FA` 渐变 / `#fdfbfb → #ebedee` |
+| 背景 | `bg-gradient` | 设计稿 `linear-gradient(135deg, #F6DCC5 0%, #F5E0E9 35%, #DCD8FA 70%, #C9E3FA 100%)`；中性 `linear-gradient(135deg, #FDFBFB, #EBEDEE)`（`data-bg-preset='neutral'`） |
 | 层级 | `z-hover-meta / z-toolbar / z-dialog / z-detail-overlay` | 10 / 100 / 200 / 300 |
 | 断点 | `sm / md / lg` | 1024 / 1200 / 1600（< 1100px 侧栏自动收起） |
-| 动效 | `fast / base` | 150ms / 200ms，`ease-out` |
+| 动效 | `motion-fast` / `motion-base` | 150ms / 200ms，`ease-out` |
 | 动效 | `sidebar-collapse` / `detail-autohide` | 280ms ease / 1000ms 后 200ms 淡出 |
 | 动效 | `orb-drift` | 16 / 20 / 14s（三个光斑），`ease-in-out`，无限循环 |
 
@@ -533,3 +541,5 @@ files.konachan.com    104.21.4.105
 | 2026-11-20 | v0.2 | 新设计落档（DR-093 ~ DR-101）：§1 改为「玻璃背景 + 左侧菜单 + 右侧不透明白卡」两层结构，亮色默认、暗色置灰；§2.1 工具栏固定为站点 → 搜索 → 榜单 → 时间，时间控件常显、热门禁用，周榜改日期范围、月榜年 + 月（覆盖 DR-091）；排序 / 评级 / R18 / 分辨率不进工具栏；§2.2 改为纵向跨列瀑布流（跨度 1/2/3、等比不裁切、卡内无留白、间距统一 14px、列底允许参差、大卡提升条件、可视区间虚拟化、hover 浮层）；§4 榜单默认期同步；§5 新增覆盖式详情与 1s 自动隐藏；§12 / §14 更新视觉规范、组件清单与 token |
 | 2026-11-20 | v0.2 | 任务重定义：T-38 ~ T-45 由旧外壳方案改为「亮色外壳重构」八个任务（主题背景 / 壳层响应式 / 工具栏 / 瀑布流 / 交互浮层 / 详情 / 其余页与空错态 / 收尾），任务表见 04 §2 M7、看板见 07 §2 |
 | 2026-11-21 | v0.2 | T-40 / DR-096：工具栏四组件落地（`HomeToolbar` / `SiteSelect` / `RankingTabs` / `TimeControl`），固定顺序单行不换行；时间控件常显、热门禁用；周榜改为日期范围（默认本周一至周日）、月榜年 + 月、日榜默认当天；隐藏已看开关移到结果计数行右侧；排序 / 评级 / R18 / 分辨率入口不进入工具栏；点击榜单或时间即回到该榜单视图（保留搜索框文本） |
+| 2026-11-27 | v0.2 | T-45 收尾与文档同步：§12 按 `tokens.css` 核对字号（11 / 13 / 15 / 18 / 24）、间距（4 / 8 / 12 / 16 / 24）、圆角（白卡 22px）、侧栏收起 68px、两套底色渐变与光斑 rgba 值；§14.1 补登 `PostGrid`（收藏页保留）、`ImageProgress`、`DiagnosticsPanel`，修正「`PostGrid` 被取代 / `ImageViewer`、`InfoPanel` 已移除」的旧表述；§14.2 token 表按实现值重写并补 `text-page-title` 与 `muted` |
+| 2026-11-27 | v0.2 | T-66 / DR-116：每日壁纸 8 张卡片改为固定 4×2 等分铺满内容区，图片按格裁切填充、无留白与纵向滚动，日期 / 版权压缩为单行；实测 Bing 官方接口仅保留最近 8 天（`n` 上限 8、`idx≥8` 返回同一批最旧数据），不提供整月与月份选择 |

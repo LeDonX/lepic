@@ -1,5 +1,7 @@
 import { ErrorState } from '@renderer/components/ErrorState';
 import { ProgressBar } from '@renderer/components/ProgressBar';
+import { Button } from '@renderer/components/ui/Button';
+import { Select } from '@renderer/components/ui/Select';
 import { SITE_IDS, type SiteId } from '@shared/constants';
 import { MAX_BLACKLIST_TAGS, splitBlacklistText } from '@shared/content';
 import {
@@ -47,13 +49,7 @@ const TARGET_LABELS: Record<ClearTarget, string> = {
 };
 
 type SectionId =
-  | 'network'
-  | 'downloads'
-  | 'providers'
-  | 'content'
-  | 'appearance'
-  | 'privacy'
-  | 'update';
+  'network' | 'downloads' | 'providers' | 'content' | 'appearance' | 'privacy' | 'update';
 
 const SAVED_NOTICE: Record<SectionId, string> = {
   network: '网络设置已保存',
@@ -114,8 +110,7 @@ function describeUpdate(state: UpdateState | null): string {
     case 'available':
       return `发现新版本 v${state.version ?? ''}，下载完成后重启即可生效`;
     case 'downloading': {
-      const percent =
-        state.progress === null ? '' : ` ${Math.round(state.progress.percent)}%`;
+      const percent = state.progress === null ? '' : ` ${Math.round(state.progress.percent)}%`;
       return `正在下载更新${percent}…`;
     }
     case 'downloaded':
@@ -436,30 +431,30 @@ export function SettingsPage(): ReactElement {
         <div className={styles.item}>
           <h3 className={styles.itemTitle}>代理</h3>
           <p className={styles.description}>
-            保存后立即对全部站点应用并复检；HTTP / SOCKS5 代理不可达时自动回退直连，顶部横幅会给出原因。「跟随系统」读取 Windows 系统代理（如 Clash Verge），不做回退，系统代理关闭时按直连访问。
+            保存后立即对全部站点应用并复检；HTTP / SOCKS5
+            代理不可达时自动回退直连，顶部横幅会给出原因。「跟随系统」读取 Windows 系统代理（如
+            Clash Verge），不做回退，系统代理关闭时按直连访问。
           </p>
 
           <div className={styles.fieldRow}>
             <label className={styles.field}>
               <span className={styles.fieldLabel}>模式</span>
-              <select
-                className={styles.input}
+              <Select
+                aria-label="代理模式"
                 value={draft.network.proxy.mode}
+                options={(Object.keys(PROXY_MODE_LABELS) as ProxyMode[]).map((mode) => ({
+                  value: mode,
+                  label: PROXY_MODE_LABELS[mode]
+                }))}
                 disabled={busy}
-                onChange={(event) => {
-                  const mode = event.target.value as ProxyMode;
+                onValueChange={(value) => {
+                  const mode = value as ProxyMode;
                   updateDraft((current) => ({
                     ...current,
                     network: { proxy: { ...current.network.proxy, mode } }
                   }));
                 }}
-              >
-                {(Object.keys(PROXY_MODE_LABELS) as ProxyMode[]).map((mode) => (
-                  <option key={mode} value={mode}>
-                    {PROXY_MODE_LABELS[mode]}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             <label className={styles.field}>
               <span className={styles.fieldLabel}>地址</span>
@@ -527,16 +522,16 @@ export function SettingsPage(): ReactElement {
         </div>
 
         <div className={styles.actions}>
-          <button
+          <Button size="sm"
             type="button"
-            className={styles.primaryButton}
+            variant="primary" className={styles.primaryButton}
             disabled={busy}
             onClick={() => {
               void save('network');
             }}
           >
             {saving === 'network' ? '正在保存…' : '保存网络设置'}
-          </button>
+          </Button>
         </div>
         <SectionFeedback value={feedback.network} />
       </SettingsSection>
@@ -578,7 +573,7 @@ export function SettingsPage(): ReactElement {
                     updateDownloadConfig({ destinationDir: event.target.value });
                   }}
                 />
-                <button
+                <Button size="sm"
                   type="button"
                   className={styles.secondaryButton}
                   disabled={busy || pickingDir}
@@ -587,25 +582,26 @@ export function SettingsPage(): ReactElement {
                   }}
                 >
                   {pickingDir ? '选择中…' : '选择文件夹…'}
-                </button>
+                </Button>
               </div>
             </div>
             <label className={styles.field}>
               <span className={styles.fieldLabel}>批量默认格式</span>
-              <select
-                className={styles.input}
+              <Select
+                aria-label="批量默认格式"
                 value={draft.downloads.format}
+                options={[
+                  { value: 'original', label: '原图' },
+                  { value: 'jpeg', label: '较小 JPG' }
+                ]}
                 disabled={busy}
-                onChange={(event) => {
+                onValueChange={(value) => {
                   // DR-051：查看器单张下载会另行询问，这里只决定批量入队
                   updateDownloadConfig({
-                    format: event.target.value === 'jpeg' ? 'jpeg' : 'original'
+                    format: value === 'jpeg' ? 'jpeg' : 'original'
                   });
                 }}
-              >
-                <option value="original">原图</option>
-                <option value="jpeg">较小 JPG</option>
-              </select>
+              />
             </label>
           </div>
 
@@ -629,16 +625,16 @@ export function SettingsPage(): ReactElement {
         </div>
 
         <div className={styles.actions}>
-          <button
+          <Button size="sm"
             type="button"
-            className={styles.primaryButton}
+            variant="primary" className={styles.primaryButton}
             disabled={busy}
             onClick={() => {
               void save('downloads');
             }}
           >
             {saving === 'downloads' ? '正在保存…' : '保存下载设置'}
-          </button>
+          </Button>
         </div>
         <SectionFeedback value={feedback.downloads} />
       </SettingsSection>
@@ -647,7 +643,8 @@ export function SettingsPage(): ReactElement {
         <div className={styles.item}>
           <h3 className={styles.itemTitle}>第三方图库密钥</h3>
           <p className={styles.description}>
-            wallhaven 需要 API key，Bing 每日壁纸无需密钥。密钥只保存在本机 config.json，不会写入日志、错误详情或诊断报告；留空表示未配置，对应站点不可用。
+            wallhaven 需要 API key，Bing 每日壁纸无需密钥。密钥只保存在本机
+            config.json，不会写入日志、错误详情或诊断报告；留空表示未配置，对应站点不可用。
           </p>
 
           <div className={styles.fieldRow}>
@@ -678,16 +675,16 @@ export function SettingsPage(): ReactElement {
           </div>
 
           <div className={styles.actions}>
-            <button
+            <Button size="sm"
               type="button"
-              className={styles.primaryButton}
+              variant="primary" className={styles.primaryButton}
               disabled={busy}
               onClick={() => {
                 void save('providers');
               }}
             >
               {saving === 'providers' ? '正在保存…' : '保存图库服务设置'}
-            </button>
+            </Button>
           </div>
           <SectionFeedback value={feedback.providers} />
         </div>
@@ -720,7 +717,7 @@ export function SettingsPage(): ReactElement {
                 确认开启 R18 内容？开启后搜索结果会包含 explicit 分级。
               </p>
               <div className={styles.actions}>
-                <button
+                <Button size="sm"
                   type="button"
                   className={styles.secondaryButton}
                   disabled={busy}
@@ -729,15 +726,15 @@ export function SettingsPage(): ReactElement {
                   }}
                 >
                   取消
-                </button>
-                <button
+                </Button>
+                <Button size="sm"
                   type="button"
-                  className={styles.dangerButton}
+                  variant="danger" className={styles.dangerButton}
                   disabled={busy}
                   onClick={confirmExplicit}
                 >
                   确认开启
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -763,16 +760,16 @@ export function SettingsPage(): ReactElement {
             />
           </label>
           <div className={styles.actions}>
-            <button
+            <Button size="sm"
               type="button"
-              className={styles.primaryButton}
+              variant="primary" className={styles.primaryButton}
               disabled={busy}
               onClick={() => {
                 void save('content');
               }}
             >
               {saving === 'content' ? '正在保存…' : '保存标签黑名单'}
-            </button>
+            </Button>
           </div>
         </div>
         <SectionFeedback value={feedback.content} />
@@ -834,7 +831,8 @@ export function SettingsPage(): ReactElement {
         <div className={styles.item}>
           <h3 className={styles.itemTitle}>动效</h3>
           <p className={styles.description}>
-            「跟随系统」读取 Windows 的动画设置；系统关闭动画时可选「完整动效」强制开启光斑移动，或选「减少动态效果」保持静止。
+            「跟随系统」读取 Windows
+            的动画设置；系统关闭动画时可选「完整动效」强制开启光斑移动，或选「减少动态效果」保持静止。
           </p>
           <div className={styles.options} role="radiogroup" aria-label="动效">
             {MOTION_MODES.map((mode) => (
@@ -894,7 +892,7 @@ export function SettingsPage(): ReactElement {
                 确认清除{TARGET_LABELS[target]}的已看与收藏记录？
               </p>
               <div className={styles.actions}>
-                <button
+                <Button size="sm"
                   type="button"
                   className={styles.secondaryButton}
                   disabled={clearing}
@@ -903,22 +901,22 @@ export function SettingsPage(): ReactElement {
                   }}
                 >
                   取消
-                </button>
-                <button
+                </Button>
+                <Button size="sm"
                   type="button"
-                  className={styles.dangerButton}
+                  variant="danger" className={styles.dangerButton}
                   disabled={clearing}
                   onClick={() => {
                     void handleClear();
                   }}
                 >
                   {clearing ? '正在清除…' : '确认清除'}
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <div className={styles.actions}>
-              <button
+              <Button size="sm"
                 type="button"
                 className={styles.secondaryButton}
                 disabled={clearing}
@@ -928,7 +926,7 @@ export function SettingsPage(): ReactElement {
                 }}
               >
                 清除浏览记录
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -947,42 +945,39 @@ export function SettingsPage(): ReactElement {
 
           {updateState?.phase === 'downloading' && updateState.progress !== null ? (
             <div className={styles.updateProgress}>
-              <ProgressBar
-                ratio={updateState.progress.percent / 100}
-                label="更新下载进度"
-              />
+              <ProgressBar ratio={updateState.progress.percent / 100} label="更新下载进度" />
             </div>
           ) : null}
 
           <div className={styles.actions}>
             {updateState?.phase === 'downloaded' ? (
-              <button
+              <Button size="sm"
                 type="button"
-                className={styles.primaryButton}
+                variant="primary" className={styles.primaryButton}
                 disabled={updateAction !== null}
                 onClick={() => {
                   void performUpdate('install');
                 }}
               >
                 {updateAction === 'install' ? '正在重启…' : '重启并安装'}
-              </button>
+              </Button>
             ) : updateState?.phase === 'available' ? (
-              <button
+              <Button size="sm"
                 type="button"
-                className={styles.primaryButton}
+                variant="primary" className={styles.primaryButton}
                 disabled={updateAction !== null}
                 onClick={() => {
                   void performUpdate('download');
                 }}
               >
                 {updateAction === 'download' ? '正在下载…' : '下载更新'}
-              </button>
+              </Button>
             ) : updateState?.phase === 'downloading' ? (
-              <button type="button" className={styles.secondaryButton} disabled>
+              <Button size="sm" type="button" className={styles.secondaryButton} disabled>
                 正在下载…
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button size="sm"
                 type="button"
                 className={styles.secondaryButton}
                 disabled={
@@ -998,7 +993,7 @@ export function SettingsPage(): ReactElement {
                 {updateState?.phase === 'checking' || updateAction === 'check'
                   ? '正在检查…'
                   : '检查更新'}
-              </button>
+              </Button>
             )}
           </div>
           {updateError !== null ? (
@@ -1006,6 +1001,12 @@ export function SettingsPage(): ReactElement {
               {updateError}
             </p>
           ) : null}
+        </div>
+        <div className={styles.item}>
+          <h3 className={styles.itemTitle}>字体</h3>
+          <p className={styles.description}>
+            界面内置 MiSans 字体（小米科技），按 MiSans 字体知识产权许可协议使用。
+          </p>
         </div>
       </SettingsSection>
 

@@ -1,4 +1,5 @@
 import type { AnySiteId } from '@shared/constants';
+import { Button, IconButton } from '@renderer/components/ui/Button';
 import type { TagSuggestion } from '@shared/models';
 import { activeToken, replaceActiveToken, suggestPrefix } from '@shared/tags';
 import type { ChangeEvent, FormEvent, KeyboardEvent, ReactElement } from 'react';
@@ -168,7 +169,9 @@ export function SearchBar({
             {chips.map((chip) => (
               <span className="tag-chip" key={chip}>
                 {chip}
-                <button
+                <IconButton
+                  size="sm"
+                  variant="ghost"
                   type="button"
                   className="tag-chip__remove"
                   aria-label={`移除标签 ${chip}`}
@@ -177,7 +180,7 @@ export function SearchBar({
                   }}
                 >
                   ×
-                </button>
+                </IconButton>
               </span>
             ))}
           </div>
@@ -241,9 +244,10 @@ export function SearchBar({
             <div className="search-history">
               <div className="search-history__header">
                 <span className="search-history__title">搜索历史</span>
-                <button
+                <Button
+                  size="sm"
+                  variant="ghost"
                   type="button"
-                  className="search-history__clear"
                   // 阻止按下时输入框失焦，保证点击能落在按钮上
                   onMouseDown={(event) => {
                     event.preventDefault();
@@ -251,7 +255,7 @@ export function SearchBar({
                   onClick={onClearHistory}
                 >
                   清空
-                </button>
+                </Button>
               </div>
               <ul className="search-history__list" role="listbox" aria-label="搜索历史">
                 {history.map((item) => (
@@ -273,9 +277,11 @@ export function SearchBar({
                     >
                       {item}
                     </button>
-                    <button
+                    <IconButton
+                      size="sm"
+                      variant="ghost"
                       type="button"
-                      className="search-history__remove"
+                      style={{ flex: 'none' }}
                       aria-label={`删除历史 ${item}`}
                       onMouseDown={(event) => {
                         event.preventDefault();
@@ -285,7 +291,7 @@ export function SearchBar({
                       }}
                     >
                       ×
-                    </button>
+                    </IconButton>
                   </li>
                 ))}
               </ul>
@@ -294,9 +300,9 @@ export function SearchBar({
         </div>
       </div>
 
-      <button className="search-bar__submit" type="submit" disabled={disabled}>
+      <Button variant="primary" type="submit" disabled={disabled}>
         搜索
-      </button>
+      </Button>
     </form>
   );
 }

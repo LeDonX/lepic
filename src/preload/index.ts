@@ -4,7 +4,8 @@ import type {
   FollowsUpdatedEvent,
   ImageProgress,
   SettingsDestinationChangedEvent,
-  ViewsUpdatedEvent
+  ViewsUpdatedEvent,
+  WindowState
 } from '@shared/ipc-contract';
 import { IPC_CHANNELS } from '@shared/ipc-contract';
 import type { ProxyStatus } from '@shared/proxy';
@@ -12,10 +13,29 @@ import type { UpdateState } from '@shared/updates';
 import type { IpcRendererEvent } from 'electron';
 import { contextBridge, ipcRenderer } from 'electron';
 
+/** 10 §4.3：主进程在页面加载完成时推一次窗口状态，这里缓存最新值，晚订阅的渲染层也能拿到 */
+let latestWindowState: WindowState | null = null;
+ipcRenderer.on(IPC_CHANNELS.windowState, (_event, state: WindowState) => {
+  latestWindowState = state;
+});
+
 /** 只暴露白名单方法，不暴露 ipcRenderer 本体（05 §2） */
 const api: BooruApi = {
   platform: process.platform,
   arch: process.arch,
+  minimizeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.windowMinimize),
+  toggleMaximizeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.windowToggleMaximize),
+  closeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.windowClose),
+  onWindowState: (listener) => {
+    if (latestWindowState !== null) listener(latestWindowState);
+    const handler = (_event: IpcRendererEvent, state: WindowState): void => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.windowState, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.windowState, handler);
+    };
+  },
   searchPosts: (input) => ipcRenderer.invoke(IPC_CHANNELS.postsSearch, input),
   listRankings: (input) => ipcRenderer.invoke(IPC_CHANNELS.postsRankings, input),
   listDaily: (input) => ipcRenderer.invoke(IPC_CHANNELS.dailyList, input),

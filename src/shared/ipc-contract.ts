@@ -69,8 +69,19 @@ export const IPC_CHANNELS = {
   updatesDownload: 'updates:download',
   updatesInstall: 'updates:install',
   updatesStatus: 'updates:status',
-  diagRun: 'diag:run'
+  diagRun: 'diag:run',
+  windowMinimize: 'window:minimize',
+  windowToggleMaximize: 'window:toggleMaximize',
+  windowClose: 'window:close',
+  windowState: 'window:state'
 } as const;
+
+/** 10 §4.3 / DR-017：完全自绘窗口的状态，最大化 / 焦点 / 全屏变化时广播 */
+export interface WindowState {
+  maximized: boolean;
+  focused: boolean;
+  fullscreen: boolean;
+}
 
 /** `page` 与 `lastId` 二选一；都未提供时取第 1 页（03 §7） */
 export interface PostsSearchInput {
@@ -206,6 +217,11 @@ export interface SettingsDestinationChangedEvent {
 export interface BooruApi {
   platform: string;
   arch: string;
+  /** 10 §4.3 / DR-017：自绘窗口按钮，只作用于发起调用的窗口 */
+  minimizeWindow(): Promise<Result<null>>;
+  toggleMaximizeWindow(): Promise<Result<boolean>>;
+  closeWindow(): Promise<Result<null>>;
+  onWindowState(listener: (state: WindowState) => void): () => void;
   searchPosts(input: PostsSearchInput): Promise<Result<PostPage>>;
   listRankings(input: PostsRankingsInput): Promise<Result<PostPage>>;
   /** 03 §7 / DR-076：每日壁纸，固定返回最近 8 天 */

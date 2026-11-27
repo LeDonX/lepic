@@ -104,9 +104,9 @@ describe('查看器拖拽边界（02 §5.2）', () => {
 
   it('已在边界内时保持原对象引用', () => {
     const current = { zoom: 2, offsetX: 100, offsetY: 0 };
-    expect(clampViewerOffset(current, { width: 800, height: 400 }, { width: 1000, height: 800 })).toBe(
-      current
-    );
+    expect(
+      clampViewerOffset(current, { width: 800, height: 400 }, { width: 1000, height: 800 })
+    ).toBe(current);
   });
 });
 
@@ -118,6 +118,7 @@ describe('查看器切图', () => {
     expect(stepIndex(2, -1, 3)).toBe(1);
   });
 });
+
 
 describe('图片加载进度（DR-028）', () => {
   it('有总长时返回整数百分比并封顶 100', () => {

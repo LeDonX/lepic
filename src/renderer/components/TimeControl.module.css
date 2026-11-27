@@ -8,24 +8,8 @@
 }
 
 .field {
-  height: 32px;
   min-width: 0;
   flex: 1;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: var(--text-xs);
-  color-scheme: light;
-}
-
-.field:disabled {
-  border-color: var(--border);
-  background-color: var(--bg-inset);
-  color: var(--text-disabled);
-  opacity: 1;
-  cursor: not-allowed;
 }
 
 .separator {

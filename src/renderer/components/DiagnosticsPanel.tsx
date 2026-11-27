@@ -11,6 +11,8 @@ import { SITE_LABELS } from '@shared/sites';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
+import { Button } from './ui/Button';
+import { SegmentedControl } from './ui/SegmentedControl';
 import styles from './DiagnosticsPanel.module.css';
 
 /** 剪贴板 API 在部分渲染环境不可用，退回隐藏 textarea + execCommand */
@@ -84,27 +86,22 @@ export function DiagnosticsPanel(): ReactElement {
       </p>
 
       <div className={styles.controls}>
-        <div className={styles.tabs} role="group" aria-label="诊断站点">
-          {SITE_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              className={styles.tab}
-              aria-pressed={site === id}
-              disabled={running}
-              onClick={() => {
-                setSite(id);
-                setReport(null);
-                setError(null);
-                setNotice(null);
-              }}
-            >
-              {SITE_LABELS[id]}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="诊断站点"
+          value={site}
+          options={SITE_IDS.map((value) => ({ value, label: SITE_LABELS[value] }))}
+          disabled={running}
+          onValueChange={(value) => {
+            setSite(value);
+            setReport(null);
+            setError(null);
+            setNotice(null);
+          }}
+        />
         <div className={styles.actions}>
-          <button
+          <Button
+            size="sm"
+            variant="primary"
             type="button"
             className={styles.primaryButton}
             disabled={running}
@@ -113,8 +110,9 @@ export function DiagnosticsPanel(): ReactElement {
             }}
           >
             {running ? '正在诊断…' : '开始诊断'}
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             type="button"
             className={styles.secondaryButton}
             disabled={report === null}
@@ -123,7 +121,7 @@ export function DiagnosticsPanel(): ReactElement {
             }}
           >
             复制报告
-          </button>
+          </Button>
         </div>
       </div>
 
