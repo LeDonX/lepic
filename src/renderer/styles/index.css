@@ -21,6 +21,19 @@ body,
   height: 100%;
 }
 
+html,
+body {
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  clip-path: inset(0 round var(--radius-xl));
+}
+
+html[data-window-maximized='true'],
+html[data-window-maximized='true'] body {
+  border-radius: 0;
+  clip-path: none;
+}
+
 body {
   margin: 0;
   overflow: hidden;

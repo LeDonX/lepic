@@ -3,7 +3,7 @@
   z-index: 0;
   inset: 0;
   overflow: hidden;
-  background: color-mix(in srgb, var(--bg-base) 22%, transparent);
+  background: var(--bg-gradient);
   -webkit-backdrop-filter: blur(28px) saturate(125%);
   backdrop-filter: blur(28px) saturate(125%);
   pointer-events: none;

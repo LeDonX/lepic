@@ -20,7 +20,13 @@
   --danger: #e5484d;
 
   /* 07 DR-093 / DR-094 / DR-102：两套亮色底色预设与三个光斑（颜色照搬 fund-tracker） */
-  --bg-gradient: linear-gradient(135deg, #f6dcc5 0%, #f5e0e9 35%, #dcd8fa 70%, #c9e3fa 100%);
+  --bg-gradient: linear-gradient(
+    135deg,
+    rgba(246, 220, 197, 0.68) 0%,
+    rgba(245, 224, 233, 0.68) 35%,
+    rgba(220, 216, 250, 0.68) 70%,
+    rgba(201, 227, 250, 0.68) 100%
+  );
   --bg-orb-1: rgba(255, 130, 0, 0.35);
   --bg-orb-2: rgba(0, 120, 255, 0.28);
   --bg-orb-3: rgba(255, 45, 85, 0.28);
@@ -68,7 +74,11 @@
 
 /* DR-093：中性白灰底色预设 */
 :root[data-bg-preset='neutral'] {
-  --bg-gradient: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+  --bg-gradient: linear-gradient(
+    135deg,
+    rgba(253, 251, 251, 0.68) 0%,
+    rgba(235, 237, 238, 0.68) 100%
+  );
 }
 
 /* DR-093：暗色 token 保留，界面暂不可选（「即将支持」） */

@@ -162,6 +162,7 @@
 
 | ID | 决策 | 理由 | 影响 |
 |---|---|---|---|
+| DR-118 | T-67 补充：Windows 窗口按 22px 圆角设置原生绘制区域，最大化或全屏时恢复矩形；渲染层同步裁切；两套原有渐变改用 68% 透明色，保留全部动态光斑与减少动态效果设置 | 用户要求整窗四角圆角，并在半透明毛玻璃上保留渐变和动态圆形；仅背景圆角无法裁切系统 Acrylic | main/index.ts、AppShell.tsx、styles/index.css、styles/tokens.css、GlassBackground.module.css；P-57 需重启人工确认 |
 | DR-117 | T-67 使用透明 BrowserWindow、透明首帧底色与 Windows Acrylic 材质；根背景透明，GlassBackground 使用 22% 主题底色及背景模糊，保留光斑 | 用户要求窗口背景呈现半透明毛玻璃；原不透明底色遮挡了窗口背后的内容 | main/index.ts、shared/constants.ts、styles/index.css、GlassBackground.module.css；P-57 待重启后人工验证；实际桌面模糊尚未验证 |
 | DR-116 | 每日壁纸不实现「最近一个月 + 月份选择」：实测 Bing `HPImageArchive.aspx` 的 `n` 上限为 8（`n=31` 仍返回 8 张）、`idx≥8` 反复返回同一批最旧 8 天，官方接口只保留最近 8 天，无法取整月。改为布局调整：8 张卡片固定 4×2 网格，`grid-template-rows` 与列均为 `1fr`，网格 `flex: 1` 随窗口等分铺满内容区；卡片改为纵向 flex、图片区 `flex: 1` + `object-fit: cover` 裁切填充，取消固定 16:9 与内容区滚动；版权文案压缩为单行，最小 800×560 窗口不溢出 | 用户确认「那就算了」，只要求 8 张壁纸按窗口大小铺满、不留空白；8 张图与任意窗口比例无法同时「等比例 + 无留白」，只能接受按格裁切；固定 4×2 是 8 张图唯一能整除且不留空格的行列组合 | `src/renderer/pages/DailyPage.module.css`（`.content` / `.grid` / `.card` / `.cardOpen` / `.cardImage` / `.cardMeta` / `.cardCopyright`）；02 §1 / §14.1 / §15；无逻辑、IPC、适配器改动；P-56 |
 | DR-106 | T-40 实现细节：期榜入参合并为 `RankingPeriod` 判别联合（`popular` / `day+date` / `week+range` / `month+date`），周榜由界面区间直接生成 `date:<开始>..<结束>`，起止同日沿用单日写法；切类默认当期（当天 / 本周一至周日 / 当月），DR-091 的「上一个完整周期」与周数下拉作废；工具栏四项在任何状态（含已提交关键词）都常显，点击榜单类型或时间控件即回到该榜单视图并保留搜索框文本（回车才重新搜索）；隐藏已看开关移到计数行右侧，排序 / 评级 / R18 / 最小分辨率不进入工具栏（`resolutionFilter` 能力与 `queryWithResolution` 保留）；首页移除大标题，计数行改 12px 小字 | 新设计（02 §2.1 / §4）要求工具栏稳定、时间控件不得隐藏，控件显隐会让四项顺序与位置跳动；DR-088「提交关键词后隐藏榜单控件」与「周数下拉 / 默认上一个完整周期」在新设计下无法同时成立。周榜允许任意起止日期，必须由界面传入区间而不是从单日反推 ISO 周；把榜单点击定义为回到榜单视图，避免控件状态与结果区不一致，同时沿用「切站保留搜索框文本但不自动重搜」的既有语义 | `src/shared/rankings.ts`（`RankingPeriod` / `RankingRange` / `defaultRankingPeriod` / `weekRangeOf` / `sameRankingPeriod` / `compareRankingDates`，移除 `defaultRankingDate`）、`src/shared/ipc-contract.ts`（`PostsRankingsInput.period`）、`src/main/ipc/rankings-input.ts`（判别联合 zod + 区间校验）、`src/main/sites/{types,moebooru}.ts`、`src/main/ipc/handlers/posts-rankings.ts`；新增 `components/{HomeToolbar,SiteSelect,RankingTabs,TimeControl}.tsx` + 模块样式、`pages/SearchPage.module.css`；`SearchPage` 重写工具栏与计数行；02 §2.1 / §4 / §14.1 / §15、03 §5 / §7、06 §5、09 用例口径同步；P-52 |
@@ -1387,12 +1388,20 @@
 - 遗留：T-67 blocked；P-57 为重启 Electron 后验证桌面透色与模糊、拖动/缩放/最大化、主题切换及白卡可读性，尚未实际验证。
 - 下一步：先处理全量校验阻断，再完成窗口人工验收，不宣称实际效果已通过。
 
+### 会话 115 · 2026-11-27
+
+- 任务：T-67 用户补充要求：四角圆角，半透明毛玻璃保留原有渐变与动态圆形。
+- 决策：DR-118；Windows 使用 setShape 裁切原生 Acrylic，普通窗口 22px 圆角，最大化/全屏为矩形；渲染层同步裁切。
+- 改动：`src/main/index.ts`、`src/renderer/components/AppShell.tsx`、`src/renderer/styles/index.css`、`src/renderer/styles/tokens.css`、`src/renderer/components/GlassBackground.module.css`。两套原有渐变均保留原色与方向，透明度 68%；三个光斑参数与动画未改。
+- 验证：依次运行 pnpm lint（exit 1：原有 17 处导入/导出排序错误）、pnpm typecheck（exit 2：DatePicker.tsx:20 的 year/month 可能 undefined）、pnpm test（exit 0：55 文件、538 项通过）；另 pnpm build exit 0。完整原始日志位于系统临时目录 lepic-{lint,typecheck,test,build}115.log。本次修改文件未出现在 lint/typecheck 错误中。
+- 遗留：T-67 blocked；P-57 待重启 Electron 人工确认桌面模糊、四角、缩放/最大化还原、渐变主题切换和光斑动画；不宣称 UI 实测通过。
+
 ## 6. 下一步（自动接续）
 
 > 新会话按以下字段自动领取任务；字段缺失、与 §2 看板冲突、依赖未满足时，**停止并询问，不要猜**。
 
-- **NEXT_TASK**: T-67（blocked：实现已写入，需解决全量 lint/typecheck 阻断并完成重启窗口人工验收）
-- **NEXT_REASON**: T-67（DR-117）实现已完成但验证未闭环：全量 lint 报其他 17 个文件导入排序错误；typecheck 报 DatePicker.tsx:20 可能 undefined；需先解决校验阻断，再重启窗口实测 Acrylic 效果。
+- **NEXT_TASK**: T-67（blocked：圆角与原有渐变/动态光斑已完成；全量 lint/typecheck 有非本次文件的现存错误；待重启 Electron 人工确认整窗效果）
+- **NEXT_REASON**: T-67 会话 115 已完成代码与 build / test 验证；全量 lint / typecheck 仍被既有其他文件问题阻断，另需用户重启 Electron 进行 P-57 人工视觉验收。
 - **NEXT_ACCEPTANCE**: 解决 lint / typecheck 阻断；Electron 窗口重启后确认 Acrylic 透出桌面并有模糊、窗口交互正常、主题切换与白卡可读。
 - **NEXT_DEPENDS**: —
 - **NEXT_MANUAL**: P-56（T-66 每日壁纸铺满布局：8 张卡片 4×2 等分铺满、图片裁切填充无留白与滚动、800×560 下日期 / 版权不溢出、详情与下载无回归）；P-49（M7 新设计验收：两套底色切换与持久化、光斑动画、侧栏 1100px 自动收起与白卡联动、五页白卡与空 / 错态风格统一、联想与搜索历史新样式、页标题 24px——T-44 / T-45 部分本次补验）；P-55（T-43 覆盖式详情：白卡内覆盖、图片水平 / 垂直居中、260px 紧凑信息栏（尺寸 / 大小 / 标签常驻、更多信息二级菜单、收藏与下载在右下）、队列水平居中、无顶部信息条、顶部居中 48px 液态玻璃 `×` 关闭按钮 hover 出现且白底可见、队列与信息栏仅在靠近其本体 24px 内显示 / 移出立即隐藏、图片中部移动不弹出、信息栏显示时右侧箭头左移不被遮挡、箭头可点击翻页、队列切图、下载 / 收藏 / 关注无回归、Esc 回网格、收藏 / 每日 / 关注页覆盖范围）；P-54（T-42 卡片交互与 hover 浮层）；P-53（T-41 跨列瀑布流）；P-52（T-40 首页工具栏）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换

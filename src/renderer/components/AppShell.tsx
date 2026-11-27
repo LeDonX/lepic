@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { useEffect } from 'react';
 
 import { type PageId } from '../navigation';
 import styles from './AppShell.module.css';
@@ -28,6 +29,13 @@ export function AppShell({
   alert,
   children
 }: AppShellProps): ReactElement {
+  useEffect(() => {
+    const updateWindowShape = (state: { maximized: boolean; fullscreen: boolean }): void => {
+      document.documentElement.dataset.windowMaximized = String(state.maximized || state.fullscreen);
+    };
+    return window.booru.onWindowState(updateWindowShape);
+  }, []);
+
   return (
     <>
       <GlassBackground />
