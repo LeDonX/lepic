@@ -8,7 +8,7 @@ interface PageCardProps {
   hidden?: boolean;
 }
 
-/** 07 DR-095 / T-39：右侧唯一的不透明白卡，宽度随侧栏联动 */
+/** DR-121：透明页面容器，内容直接呈现在窗口背景上。 */
 export function PageCard({ children, hidden = false }: PageCardProps): ReactElement {
   return (
     <div className={styles.root} hidden={hidden}>

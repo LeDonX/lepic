@@ -162,6 +162,8 @@
 
 | ID | 决策 | 理由 | 影响 |
 |---|---|---|---|
+| DR-121 | 移除 `PageCard` 的纯白底、边框、圆角和阴影，保持其布局容器透明；页面内容直接呈现在毛玻璃渐变背景上 | 用户要求取消纯白面板，只保留毛玻璃窗口和上层内容 | `src/renderer/components/PageCard.module.css`、`PageCard.tsx`；页面结构与内容不变 |
+| DR-120 | 背景改为四个紫 / 蓝 / 粉 / 橙大面积模糊色块，以不同轨迹、20–24s 周期缓慢流动，叠加 3% 静态单色噪点；保留两套底色预设、原生毛玻璃和 `system/reduced` 动效停用规则 | 用户提供小红书视频并限定 01:19–01:30 的流动渐变背景；该片段表现为四个柔和色块交叠流动 | `GlassBackground.tsx`、`GlassBackground.module.css`、`styles/tokens.css`；不新增依赖；动效需重启窗口人工观感验收 |
 | DR-119 | T-67 二次修正：取消 `transparent: true`，改用非透明无边框窗口 + `roundedCorners`，由 DWM 按系统圆角裁切 Acrylic；删除 setShape 与 22px 圆角逻辑；新增 `--radius-window: 8px`，最大化时置 0；GlassBackground 根层同步圆角 | 用户反馈 22px 弧度过大且圆角外仍有直角方块；透明窗口在 Windows 下按矩形图层合成，setShape 无法裁切 Acrylic 材质 | main/index.ts、styles/index.css、styles/tokens.css、GlassBackground.module.css；已在真实窗口截图确认；P-57 其余项仍需人工复验 |
 | DR-118 | T-67 补充：Windows 窗口按 22px 圆角设置原生绘制区域，最大化或全屏时恢复矩形；渲染层同步裁切；两套原有渐变改用 68% 透明色，保留全部动态光斑与减少动态效果设置 | 用户要求整窗四角圆角，并在半透明毛玻璃上保留渐变和动态圆形；仅背景圆角无法裁切系统 Acrylic | main/index.ts、AppShell.tsx、styles/index.css、styles/tokens.css、GlassBackground.module.css；P-57 需重启人工确认 |
 | DR-117 | T-67 使用透明 BrowserWindow、透明首帧底色与 Windows Acrylic 材质；根背景透明，GlassBackground 使用 22% 主题底色及背景模糊，保留光斑 | 用户要求窗口背景呈现半透明毛玻璃；原不透明底色遮挡了窗口背后的内容 | main/index.ts、shared/constants.ts、styles/index.css、GlassBackground.module.css；P-57 待重启后人工验证；实际桌面模糊尚未验证 |
@@ -1405,11 +1407,26 @@
 - 验证：`pnpm dev` 启动真实窗口并截图，左上 / 右上 / 左下角均为贴合窗口的 8px 圆角，无直角方块与方形材质残留；`npx tsc --noEmit -p tsconfig.node.json` exit 0；`pnpm test` exit 0（55 文件 / 538 项）；`pnpm lint` exit 1（仓库既有 17 处导入排序）、`pnpm typecheck` exit 2（DatePicker.tsx:20 既有错误），本次改动文件不在报错列表中。
 - 遗留：T-67 blocked（仅因仓库既有 lint / typecheck 阻断）；P-57 中桌面模糊强度、最大化还原、主题切换与光斑动画仍待人工复验。
 
+### 会话 118 · 2026-11-30
+
+- 任务：用户指定取消内容区纯白面板，代码完成；全量验收仍受仓库既有 lint / typecheck 错误阻断，窗口观感待确认。
+- 决策：DR-121；共享 PageCard 容器改为透明，移除面板边框、圆角及阴影，保留布局、内容与页面状态，使内容直接呈现在窗口毛玻璃渐变背景上。
+- 验证：依次运行 `pnpm lint` exit 1（既有 17 处导入 / 导出排序错误）、`pnpm typecheck` exit 2（既有 DatePicker.tsx:20 的 year / month 可能 undefined）、`pnpm test` exit 0（55 文件 / 538 项通过）。完整原始输出保存于系统临时目录 `booru-panel-{lint,typecheck,test}.log`。","} DUMMY
+
+### 会话 117 · 2026-11-30
+
+- 任务：T-68 视频参考流动渐变背景（用户指定），blocked（代码完成；全量检查存在原有阻断，窗口观感待确认）。
+- 决策：DR-120；依据 `ex/Camera_xhs_1796027269987.mp4` 的 01:19–01:30，背景调整为紫 / 粉 / 蓝 / 橙四个模糊色块、约 20 秒不同轨迹循环与 3% 静态噪点。沿用现有玻璃外壳、主题预设及减少动态效果配置，不引入依赖。
+- 改动：`src/renderer/components/GlassBackground.tsx`、`src/renderer/components/GlassBackground.module.css`、`src/renderer/styles/tokens.css`；两套底色预设沿用原有透明度。
+- 验证：依次执行 `pnpm lint` exit 1（既有 17 处导入 / 导出排序错误）、`pnpm typecheck` exit 2（既有 DatePicker.tsx:20 的 year / month 可能 undefined）、`pnpm test` exit 0（55 文件 / 538 项通过）。`pnpm exec eslint src/renderer/components/GlassBackground.tsx` exit 0。完整原始输出保存至系统临时目录 `booru-gradient-{lint,typecheck,test}.log`。
+- 遗留：实际窗口视觉尚未验收；需要确认四色慢速流动、循环连续、噪点轻微、减少动态效果时静止，以及页面内容可读性。既有全量检查失败项不属于本任务，未修改。
+- 下一步：T-68 窗口人工确认与既有校验阻断清理；T-67 原验收项继续保留。
+
 ## 6. 下一步（自动接续）
 
 > 新会话按以下字段自动领取任务；字段缺失、与 §2 看板冲突、依赖未满足时，**停止并询问，不要猜**。
 
-- **NEXT_TASK**: T-67（blocked：圆角与直角方块问题已修复并截图验证；剩余阻断为仓库其他文件既有的 lint / typecheck 错误）
+- **NEXT_TASK**: T-68（blocked：视频参考流动渐变已实现，待窗口观感确认；全量 lint / typecheck 仍有既有错误）；T-67 原验收项保留
 - **NEXT_REASON**: T-67 会话 116 采用非透明窗口 + 系统原生圆角方案（DR-119），已实测四角与无方块残留；全量 lint / typecheck 的失败项均来自其他文件（simple-import-sort 17 处、DatePicker.tsx:20），与本次改动无关。
 - **NEXT_ACCEPTANCE**: 清理仓库既有 lint / typecheck 阻断后复跑全量校验；P-57 人工复验桌面模糊强度、最大化 / 全屏还原、主题切换与光斑动画。
 - **NEXT_DEPENDS**: —
