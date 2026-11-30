@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { type ReactElement, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import styles from './Controls.module.css';
@@ -42,9 +42,8 @@ export function Popover({
     const anchor = anchorRef.current;
     if (!open || !panel || !anchor) return;
 
-    const previousFocus = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : anchor;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : anchor;
     let outsidePointer = false;
     let focusLeft = false;
     let disposed = false;
@@ -58,15 +57,34 @@ export function Popover({
       const width = Math.max(0, (viewport?.width ?? window.innerWidth) - 16);
       const height = Math.max(0, (viewport?.height ?? window.innerHeight) - 16);
       const rect = anchor.getBoundingClientRect();
+      // 上下可用空间取较大者，弹层高度按可用空间与视口比例自适应（不写死像素）
+      const belowSpace = Math.max(0, topEdge + height - (rect.bottom + 6));
+      const aboveSpace = Math.max(0, rect.top - 6 - topEdge);
       panel.style.maxWidth = `${width}px`;
-      panel.style.maxHeight = `${height}px`;
-      panel.style.minWidth = `${Math.min(rect.width, width)}px`;
+      // 宽度由选项内容自适应，不再强制固定最小宽度
+      panel.style.minWidth = '0px';
+      const natural = panel.scrollHeight;
+      const placeBelow = natural <= belowSpace || belowSpace >= aboveSpace;
+      const sideSpace = placeBelow ? belowSpace : aboveSpace;
+      let maxHeight = Math.min(sideSpace, height * 0.4);
+      const option = panel.querySelector<HTMLElement>('[role="option"]');
+      const rowHeight = option ? option.getBoundingClientRect().height : 0;
+      if (rowHeight > 0) {
+        // 高度取完整选项行的整数倍，保证滚动时上下边界选项都完整显示
+        const style = getComputedStyle(panel);
+        const inset =
+          (parseFloat(style.paddingTop) || 0) +
+          (parseFloat(style.paddingBottom) || 0) +
+          (parseFloat(style.borderTopWidth) || 0) +
+          (parseFloat(style.borderBottomWidth) || 0);
+        if (maxHeight >= inset + rowHeight) {
+          const rows = Math.floor((maxHeight - inset) / rowHeight);
+          maxHeight = inset + rows * rowHeight;
+        }
+      }
+      panel.style.maxHeight = `${maxHeight}px`;
       const bounds = panel.getBoundingClientRect();
-      const below = topEdge + height - rect.bottom - 6;
-      const above = rect.top - topEdge - 6;
-      const top = bounds.height <= below || below >= above
-        ? rect.bottom + 6
-        : rect.top - bounds.height - 6;
+      const top = placeBelow ? rect.bottom + 6 : rect.top - bounds.height - 6;
       panel.style.left = `${Math.max(leftEdge, Math.min(rect.left, leftEdge + width - bounds.width))}px`;
       panel.style.top = `${Math.max(topEdge, Math.min(top, topEdge + height - bounds.height))}px`;
     };
@@ -93,7 +111,11 @@ export function Popover({
       focusLeft = true;
       closeRef.current();
     };
-    const onFocusOut = () => {
+    const onFocusOut = (event: FocusEvent) => {
+      // 焦点在浮层内部元素间移动时，relatedTarget 才是新焦点；
+      // 此时 document.activeElement 可能短暂为 body（失焦与聚焦之间），不能据此判为离开
+      const related = event.relatedTarget;
+      if (related instanceof Node && (panel.contains(related) || anchor.contains(related))) return;
       queueMicrotask(() => {
         if (disposed || !isTopmost() || outsidePointer || focusLeft) return;
         const target = document.activeElement;
@@ -136,7 +158,11 @@ export function Popover({
       observer?.disconnect();
       const index = openPopovers.indexOf(panel);
       if (index >= 0) openPopovers.splice(index, 1);
-      if (!outsidePointer && !focusLeft && (escapePressed || panel.contains(document.activeElement))) {
+      if (
+        !outsidePointer &&
+        !focusLeft &&
+        (escapePressed || panel.contains(document.activeElement))
+      ) {
         const target = previousFocus.isConnected ? previousFocus : anchor;
         if (target.isConnected) target.focus({ preventScroll: true });
       }

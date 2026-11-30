@@ -31,7 +31,7 @@
 .danger { border-color: var(--danger, #e5484d); background: var(--danger, #e5484d); color: #fff; }
 .iconButton { width: var(--control-height-md, 34px); padding: 0; }
 .spinner { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
-.select { width: 100%; justify-content: space-between; text-align: left; }
+.select { width: 100%; justify-content: space-between; text-align: left; font-variant-numeric: tabular-nums; }
 .selectLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .formValue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chevron { color: var(--text-secondary, #9298a6); }
@@ -51,7 +51,8 @@
   .button:hover:not(:disabled):not(.primary):not(.danger),
   .select:hover:not(:disabled) { background: var(--surface, Canvas); }
 }
-.option { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--control-radius-sm, 9px); color: var(--text-primary, #252936); cursor: pointer; }
+.selectPopover { padding: 0 var(--space-1, 4px); scroll-snap-type: y mandatory; }
+.option { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border-radius: var(--control-radius-sm, 9px); color: var(--text-primary, #252936); cursor: pointer; font-variant-numeric: tabular-nums; scroll-snap-align: start; }
 .option small { color: var(--text-secondary, #9298a6); }
 .option[data-active='true'] { background: var(--primary-weak, rgba(185,221,255,.32)); }
 .option[data-disabled='true'] { opacity: .45; cursor: not-allowed; }

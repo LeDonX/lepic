@@ -14,7 +14,7 @@ export interface DatePickerProps {
 }
 
 const parseDate = (value: string): Date => {
-  const [year, month, day] = value.split('-').map(Number);
+  const [year = 1970, month = 1, day = 1] = value.split('-').map(Number);
   const date = new Date(0);
   date.setHours(0, 0, 0, 0);
   date.setFullYear(year, month - 1, day);
