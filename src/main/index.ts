@@ -25,7 +25,9 @@ function createMainWindow(): void {
     show: false,
     // DR-017：完全自绘窗口，最小化 / 最大化 / 关闭按钮与面板合并（02 §14.1）
     frame: false,
-    transparent: true,
+    // DR-119：透明窗口会被 Windows 按矩形图层合成，既没有系统圆角也会让 Acrylic 铺成直角方块；
+    // 改为非透明窗口 + 系统圆角，Acrylic 由 DWM 按圆角裁切。
+    roundedCorners: true,
     backgroundMaterial: 'acrylic',
     backgroundColor: WINDOW_BACKGROUND_COLOR,
     webPreferences: {
@@ -38,31 +40,8 @@ function createMainWindow(): void {
 
   mainWindow = window;
 
-  // DR-118：同时裁切原生 Acrylic，避免只给网页圆角后仍露出方形材质。
-  const updateWindowShape = (): void => {
-    if (process.platform !== 'win32' || window.isDestroyed()) return;
-    const [width = 0, height = 0] = window.getSize();
-    if (window.isMaximized() || window.isFullScreen()) {
-      window.setShape([{ x: 0, y: 0, width, height }]);
-      return;
-    }
-    const radius = Math.min(22, Math.floor(width / 2), Math.floor(height / 2));
-    const rects = [{ x: 0, y: radius, width, height: height - radius * 2 }];
-    for (let y = 0; y < radius; y += 1) {
-      const inset = Math.ceil(radius - Math.sqrt(radius ** 2 - (radius - y - 0.5) ** 2));
-      rects.push(
-        { x: inset, y, width: width - inset * 2, height: 1 },
-        { x: inset, y: height - y - 1, width: width - inset * 2, height: 1 }
-      );
-    }
-    window.setShape(rects);
-  };
-  updateWindowShape();
-  window.on('resize', updateWindowShape);
-
   // 10 §4.3：状态变化推给渲染层；页面加载完成时补推一次，避免渲染层晚订阅拿不到初始值
   const pushWindowState = (): void => {
-    updateWindowShape();
     if (window.isDestroyed() || window.webContents.isDestroyed()) return;
     const state: WindowState = {
       maximized: window.isMaximized(),

@@ -3,6 +3,7 @@
   z-index: 0;
   inset: 0;
   overflow: hidden;
+  border-radius: var(--radius-window);
   background: var(--bg-gradient);
   -webkit-backdrop-filter: blur(28px) saturate(125%);
   backdrop-filter: blur(28px) saturate(125%);

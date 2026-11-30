@@ -129,7 +129,7 @@
 | T-64 | 查看器只加载预览图 | done | 2026-11-07/97：查看器只加载 sample，原图不随打开或放大加载，仅在下载时由下载队列按 `fileUrl` 获取；移除原图快照、进度与失败提示（DR-104，取代 DR-103）；lint / typecheck / test 全绿；P-50 待窗口内验证 |
 | T-65 | 查看器缩略图占位 | done | 2026-11-21/98：`ZoomLayer` 新增 `previewSrc`，sample 就绪前先显示结果页 `previewUrl`，就绪后替换为 sample；三级品质为缩略图 → sample → 原图（原图仅下载）（DR-105）；lint / typecheck / test 全绿；P-51 待窗口内验证 |
 | T-66 | 每日壁纸铺满布局 | done | 2026-11-27/113：8 张 Bing 壁纸改为固定 4×2 网格，行列随窗口等分铺满内容区，图片 `object-fit: cover` 裁切填充、无留白与纵向滚动；卡片不再固定 16:9，日期 / 版权压缩为单行（DR-116）；实测 Bing 接口仅保留最近 8 天，不做整月与月份选择；lint / typecheck / test 全绿；P-56 待窗口内验证 |
-| T-67 | 原生半透明毛玻璃窗口 | blocked | 2026-11-27/114：BrowserWindow 启用透明窗口与 Windows Acrylic 材质，窗口底色设为透明；根背景清透，玻璃层使用半透明主题色与背景模糊，保留三光斑；主进程类型检查通过、538 项测试通过；全量 lint / typecheck 被仓库其他文件现存错误阻断；Windows 环境实际效果未确认，需人工验收 |
+| T-67 | 原生半透明毛玻璃窗口 | blocked | 2026-11-30/116：改为非透明无边框窗口 + 系统原生圆角（`roundedCorners`），移除 setShape，Acrylic 不再铺成直角方块；窗口圆角 8px，两套原有渐变与三个动态光斑保留；已启动真实窗口截图验证四角与无方块残留；test 538 项通过；全量 lint / typecheck 仍被仓库其他文件既有错误阻断（本次改动文件无报错） |
 
 ### M6 多源壁纸接入（规划）
 
@@ -162,6 +162,7 @@
 
 | ID | 决策 | 理由 | 影响 |
 |---|---|---|---|
+| DR-119 | T-67 二次修正：取消 `transparent: true`，改用非透明无边框窗口 + `roundedCorners`，由 DWM 按系统圆角裁切 Acrylic；删除 setShape 与 22px 圆角逻辑；新增 `--radius-window: 8px`，最大化时置 0；GlassBackground 根层同步圆角 | 用户反馈 22px 弧度过大且圆角外仍有直角方块；透明窗口在 Windows 下按矩形图层合成，setShape 无法裁切 Acrylic 材质 | main/index.ts、styles/index.css、styles/tokens.css、GlassBackground.module.css；已在真实窗口截图确认；P-57 其余项仍需人工复验 |
 | DR-118 | T-67 补充：Windows 窗口按 22px 圆角设置原生绘制区域，最大化或全屏时恢复矩形；渲染层同步裁切；两套原有渐变改用 68% 透明色，保留全部动态光斑与减少动态效果设置 | 用户要求整窗四角圆角，并在半透明毛玻璃上保留渐变和动态圆形；仅背景圆角无法裁切系统 Acrylic | main/index.ts、AppShell.tsx、styles/index.css、styles/tokens.css、GlassBackground.module.css；P-57 需重启人工确认 |
 | DR-117 | T-67 使用透明 BrowserWindow、透明首帧底色与 Windows Acrylic 材质；根背景透明，GlassBackground 使用 22% 主题底色及背景模糊，保留光斑 | 用户要求窗口背景呈现半透明毛玻璃；原不透明底色遮挡了窗口背后的内容 | main/index.ts、shared/constants.ts、styles/index.css、GlassBackground.module.css；P-57 待重启后人工验证；实际桌面模糊尚未验证 |
 | DR-116 | 每日壁纸不实现「最近一个月 + 月份选择」：实测 Bing `HPImageArchive.aspx` 的 `n` 上限为 8（`n=31` 仍返回 8 张）、`idx≥8` 反复返回同一批最旧 8 天，官方接口只保留最近 8 天，无法取整月。改为布局调整：8 张卡片固定 4×2 网格，`grid-template-rows` 与列均为 `1fr`，网格 `flex: 1` 随窗口等分铺满内容区；卡片改为纵向 flex、图片区 `flex: 1` + `object-fit: cover` 裁切填充，取消固定 16:9 与内容区滚动；版权文案压缩为单行，最小 800×560 窗口不溢出 | 用户确认「那就算了」，只要求 8 张壁纸按窗口大小铺满、不留空白；8 张图与任意窗口比例无法同时「等比例 + 无留白」，只能接受按格裁切；固定 4×2 是 8 张图唯一能整除且不留空格的行列组合 | `src/renderer/pages/DailyPage.module.css`（`.content` / `.grid` / `.card` / `.cardOpen` / `.cardImage` / `.cardMeta` / `.cardCopyright`）；02 §1 / §14.1 / §15；无逻辑、IPC、适配器改动；P-56 |
@@ -1396,13 +1397,21 @@
 - 验证：依次运行 pnpm lint（exit 1：原有 17 处导入/导出排序错误）、pnpm typecheck（exit 2：DatePicker.tsx:20 的 year/month 可能 undefined）、pnpm test（exit 0：55 文件、538 项通过）；另 pnpm build exit 0。完整原始日志位于系统临时目录 lepic-{lint,typecheck,test,build}115.log。本次修改文件未出现在 lint/typecheck 错误中。
 - 遗留：T-67 blocked；P-57 待重启 Electron 人工确认桌面模糊、四角、缩放/最大化还原、渐变主题切换和光斑动画；不宣称 UI 实测通过。
 
+### 会话 116 · 2026-11-30
+
+- 任务：T-67 修正圆角弧度并去除直角方块背景（用户反馈参考图二）。
+- 决策：DR-119；确认 Windows 下透明窗口按矩形合成，`setShape` 无法裁切 Acrylic，改为非透明无边框窗口交给 DWM 原生圆角。
+- 改动：`src/main/index.ts`（移除 transparent / setShape，启用 roundedCorners，保留 backgroundMaterial: acrylic）、`src/renderer/styles/tokens.css`（新增 `--radius-window: 8px`）、`src/renderer/styles/index.css`（根层裁切改用窗口圆角，最大化置 0）、`src/renderer/components/GlassBackground.module.css`（根层同步圆角）。渐变与光斑未改。
+- 验证：`pnpm dev` 启动真实窗口并截图，左上 / 右上 / 左下角均为贴合窗口的 8px 圆角，无直角方块与方形材质残留；`npx tsc --noEmit -p tsconfig.node.json` exit 0；`pnpm test` exit 0（55 文件 / 538 项）；`pnpm lint` exit 1（仓库既有 17 处导入排序）、`pnpm typecheck` exit 2（DatePicker.tsx:20 既有错误），本次改动文件不在报错列表中。
+- 遗留：T-67 blocked（仅因仓库既有 lint / typecheck 阻断）；P-57 中桌面模糊强度、最大化还原、主题切换与光斑动画仍待人工复验。
+
 ## 6. 下一步（自动接续）
 
 > 新会话按以下字段自动领取任务；字段缺失、与 §2 看板冲突、依赖未满足时，**停止并询问，不要猜**。
 
-- **NEXT_TASK**: T-67（blocked：圆角与原有渐变/动态光斑已完成；全量 lint/typecheck 有非本次文件的现存错误；待重启 Electron 人工确认整窗效果）
-- **NEXT_REASON**: T-67 会话 115 已完成代码与 build / test 验证；全量 lint / typecheck 仍被既有其他文件问题阻断，另需用户重启 Electron 进行 P-57 人工视觉验收。
-- **NEXT_ACCEPTANCE**: 解决 lint / typecheck 阻断；Electron 窗口重启后确认 Acrylic 透出桌面并有模糊、窗口交互正常、主题切换与白卡可读。
+- **NEXT_TASK**: T-67（blocked：圆角与直角方块问题已修复并截图验证；剩余阻断为仓库其他文件既有的 lint / typecheck 错误）
+- **NEXT_REASON**: T-67 会话 116 采用非透明窗口 + 系统原生圆角方案（DR-119），已实测四角与无方块残留；全量 lint / typecheck 的失败项均来自其他文件（simple-import-sort 17 处、DatePicker.tsx:20），与本次改动无关。
+- **NEXT_ACCEPTANCE**: 清理仓库既有 lint / typecheck 阻断后复跑全量校验；P-57 人工复验桌面模糊强度、最大化 / 全屏还原、主题切换与光斑动画。
 - **NEXT_DEPENDS**: —
 - **NEXT_MANUAL**: P-56（T-66 每日壁纸铺满布局：8 张卡片 4×2 等分铺满、图片裁切填充无留白与滚动、800×560 下日期 / 版权不溢出、详情与下载无回归）；P-49（M7 新设计验收：两套底色切换与持久化、光斑动画、侧栏 1100px 自动收起与白卡联动、五页白卡与空 / 错态风格统一、联想与搜索历史新样式、页标题 24px——T-44 / T-45 部分本次补验）；P-55（T-43 覆盖式详情：白卡内覆盖、图片水平 / 垂直居中、260px 紧凑信息栏（尺寸 / 大小 / 标签常驻、更多信息二级菜单、收藏与下载在右下）、队列水平居中、无顶部信息条、顶部居中 48px 液态玻璃 `×` 关闭按钮 hover 出现且白底可见、队列与信息栏仅在靠近其本体 24px 内显示 / 移出立即隐藏、图片中部移动不弹出、信息栏显示时右侧箭头左移不被遮挡、箭头可点击翻页、队列切图、下载 / 收藏 / 关注无回归、Esc 回网格、收藏 / 每日 / 关注页覆盖范围）；P-54（T-42 卡片交互与 hover 浮层）；P-53（T-41 跨列瀑布流）；P-52（T-40 首页工具栏）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换
 

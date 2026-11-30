@@ -24,14 +24,13 @@ body,
 html,
 body {
   overflow: hidden;
-  border-radius: var(--radius-xl);
-  clip-path: inset(0 round var(--radius-xl));
+  border-radius: var(--radius-window);
+  clip-path: inset(0 round var(--radius-window));
 }
 
-html[data-window-maximized='true'],
-html[data-window-maximized='true'] body {
-  border-radius: 0;
-  clip-path: none;
+/* 最大化 / 全屏时系统窗口本身是直角，渲染层同步取消圆角 */
+html[data-window-maximized='true'] {
+  --radius-window: 0px;
 }
 
 body {
