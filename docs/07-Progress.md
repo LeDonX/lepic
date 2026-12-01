@@ -162,6 +162,18 @@
 
 | ID | 决策 | 理由 | 影响 |
 |---|---|---|---|
+| DR-133 | `pnpm dist` 改为 `pnpm build && electron-builder --win`，打包前强制构建 | 原脚本只打包不构建；`electron-vite dev` 不产出 `out/renderer` 且会覆盖上一次 build 结果，先 `pnpm dev` 再 `pnpm dist` 时安装包缺少渲染层文件，启动只有空白窗口 | `package.json`；打包产物必须同时包含 `out/main`、`out/preload`、`out/renderer` |
+| DR-132 | `electron-builder.yml` 增加 `electronDownload.mirror: https://npmmirror.com/mirrors/electron/` | 国内直连 GitHub 下载 Electron 33.4.11 二进制时 `connect ETIMEDOUT 20.6.7.17:443`，打包在 packaging 阶段失败；npmmirror 镜像实测 200 可达 | `electron-builder.yml`；仅影响打包时 Electron 二进制的下载来源，不改运行时行为；首次打包会自动下载对应版本 zip |
+| DR-131 | `electron-builder.yml` 增加 `npmRebuild: false`，打包不再触发 `@electron/rebuild` / node-gyp 重编原生模块 | 本机没有 Visual Studio，`electron-builder --dir` 重编 better-sqlite3 失败，且失败前已删除原有 `.node`，导致 `pnpm dev` 报「数据库初始化失败 / Could not locate the bindings file」；better-sqlite3 官方提供 Electron 33（ABI v130）预编译，可直接复用 | `electron-builder.yml`；打包直接使用 `node_modules` 内的 Electron 版 `better_sqlite3.node`；全新环境首次打包前需先用 `prebuild-install`（runtime=electron）准备该文件 |
+| DR-130 | 去掉启动时调用 PowerShell 的行为：`removeNativeWindowBorder` 不再 spawn `powershell.exe` 做 P/Invoke，改为用 koffi 3.4.0（N-API 预编译）在进程内加载 `dwmapi.dll` 并调用 `DwmSetWindowAttribute(DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE)`，去边框效果不变；FFI 加载或调用失败时静默回退系统默认边框 | 用户反馈每次启动电脑管家都提示应用在调用 PowerShell，行为敏感；该调用仅为 DR-126 去 1px 系统边框，非功能必需。koffi 为纯进程内 FFI，不产生任何子进程 | `src/main/index.ts`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`（`allowBuilds.koffi: true`）；`electron-builder.yml` 既有 `asarUnpack: '**/*.node'` 已覆盖 koffi 原生模块，主进程不再依赖 `node:child_process` |
+| DR-129 | 深色系统主题下减弱玻璃高光：`WindowState` 增加 `systemDark`（主进程启动时把 `nativeTheme.themeSource` 临时切到 `system` 读 `shouldUseDarkColors`，读完立即还原为 config 主题），渲染层写入 `data-system-dark`；该状态下顶部亮线 `0.78 → 0.34`、左右 `0.30 → 0.12`、底部 `0.07 → 0.10` | 用户反馈「系统在深色主题时顶部高光过于显眼」；Acrylic 跟随系统深色把玻璃压暗，白色 1px 亮线对比过强。由于 `themeSource` 被 config 固定为 light，渲染层 `prefers-color-scheme` 反映不了系统主题，只能由主进程读取后经既有 `windowState` 通道下发 | `src/shared/ipc-contract.ts`、`src/main/index.ts`、`src/renderer/components/AppShell.tsx`、`GlassBackground.module.css`；仅启动时读取一次，运行中切换系统主题需重启生效；实测临时切换法在深色系统下读到 `SYSTEM_DARK=true`、还原后恢复 light |
+| DR-128 | 最大化 / 全屏时隐藏玻璃边缘高光：`GlassBackground` 增加 `:global(html[data-window-maximized='true']) .root::after { display: none }` | 用户反馈「全屏应该不显示高光边缘」；窗口贴住屏幕边缘时顶部亮线会贴着屏幕边框，显得突兀。沿用 AppShell 已写入的 `data-window-maximized`（最大化与全屏都为 true），无需新增状态 | `GlassBackground.module.css`；恢复窗口后高光自动回来，不改变圆角与底色逻辑 |
+| DR-127 | 增加玻璃边缘高光：`GlassBackground` 增加 `::after` 叠层，顶部 `inset 0 1px 0 rgba(255,255,255,0.78)` 亮线、左右 `0.30` 内反光、底部 `rgba(37,41,54,0.07)` 暗线，`border-radius: inherit` 跟随窗口圆角 | 用户建议「增加高光边缘会不会更像玻璃面板」；去掉系统边框后窗口缺少边缘定义，一层克制的内高光既补回边界又强化玻璃厚度 | `GlassBackground.module.css`；不改变底色、光斑与圆角；P-57 观感确认 |
+| DR-126 | 去掉窗口 1px 系统边框：主进程创建窗口后调用 `DwmSetWindowAttribute(DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE)`（用一次隐藏的 PowerShell P/Invoke）；同时回滚验证阶段临时移除的 `clip-path` / `--radius-window` 圆角裁切 | 用户反馈窗口有灰色边框。逐像素采样确认四边最外层均为 1px 灰色（左 170/上 178/右 175/下 146），先在渲染层移除圆角裁切验证后仍存在，判定为 Windows 11 为每个窗口绘制的系统边框（跟随系统深色模式偏灰），Electron 无对应 API；实测设置 `DWMWA_COLOR_NONE`（rc=0）后四边灰线消失 | `src/main/index.ts`（新增 `removeNativeWindowBorder`）；仅 Windows 生效，调用失败自动回退系统默认边框；圆角仍由渲染层 `clip-path` 控制；P-57 待重启复验 |
+| DR-125 | 标题栏窗口按钮：32×30 → 40×32、图标 14 → 16、按钮间距 2 → 4；标题栏加 `margin-right: -16px` 抵消外壳内边距，再 `padding-right: 5px`，使按钮上边距（(42−32)/2 = 5px）与右边距相等 | 用户反馈右上角按钮偏小、位置需要「上边距与右边距相等」；原实现上边距 6px、右边距 16px，明显右偏 | `TitleBar.module.css`、`TitleBar.tsx`；标题栏高度 42px 与窗口 IPC 不变 |
+| DR-124 | 最终玻璃形态：恢复 `backgroundMaterial: 'acrylic'` 与 `roundedCorners`（去掉 `transparent`），渲染层改为「薄四色底 + 高饱和光斑」——渐变四段回到 `0.30`，光斑 alpha `0.58 / 0.54 / 0.52 / 0.52`、`opacity .82`，根层不再叠加 `backdrop-filter`；中性预设 0.40；噪点层保持移除 | 用户否掉「透桌面」版本（太透），选定彩色通透版：紫 / 蓝 / 粉大面积柔光、整体浅紫、不直接看到桌面。该形态需要 Acrylic 提供亮度与桌面模糊，同时用高饱和光斑盖住 Acrylic 的灰罩；二次 `backdrop-filter` 只会继续压色，故去掉 | `src/main/index.ts`、`src/renderer/styles/tokens.css`、`src/renderer/components/GlassBackground.module.css`；取代 DR-123 / DR-122；光斑几何、动效三档与圆角不变；P-57 需重启窗口复验 |
+| DR-123 | （已被 DR-124 取代）透明窗口 + 渲染层自绘薄白玻璃：去掉系统材质、`GlassBackground` 改为 `rgba(255,255,255,0.66) → rgba(243,246,255,0.58)`、删除噪点层、光斑 alpha 降至 0.50 左右 | 实测 Acrylic 在深色壁纸下输出中性灰 `#949494`，试图用自绘玻璃彻底去灰；但失去桌面模糊后透明度过高、整窗偏暗，用户判定「太透」 | `src/main/index.ts`、`GlassBackground.tsx`、`GlassBackground.module.css`、`tokens.css`；由 DR-124 取代 |
+| DR-122 | 背景「去灰」初版：设计稿渐变不透明度 68% → 82%，四个光斑 alpha 各提高约 0.1、整体 `opacity` .78 → .82；移除 `GlassBackground` 根层的 `backdrop-filter`（Acrylic 已由 DWM 模糊）。已被 DR-123 取代：提高不透明度会让玻璃更不透明，方向与「通透」相反 | 用户反馈背景「灰蒙蒙」；当时判断为 Acrylic 灰白底透过半透明渐变 + 互补色光斑互相中和 | `src/renderer/styles/tokens.css`、`GlassBackground.module.css`；由 DR-123 取代 |
 | DR-121 | 移除 `PageCard` 的纯白底、边框、圆角和阴影，保持其布局容器透明；页面内容直接呈现在毛玻璃渐变背景上 | 用户要求取消纯白面板，只保留毛玻璃窗口和上层内容 | `src/renderer/components/PageCard.module.css`、`PageCard.tsx`；页面结构与内容不变 |
 | DR-120 | 背景改为四个紫 / 蓝 / 粉 / 橙大面积模糊色块，以不同轨迹、20–24s 周期缓慢流动，叠加 3% 静态单色噪点；保留两套底色预设、原生毛玻璃和 `system/reduced` 动效停用规则 | 用户提供小红书视频并限定 01:19–01:30 的流动渐变背景；该片段表现为四个柔和色块交叠流动 | `GlassBackground.tsx`、`GlassBackground.module.css`、`styles/tokens.css`；不新增依赖；动效需重启窗口人工观感验收 |
 | DR-119 | T-67 二次修正：取消 `transparent: true`，改用非透明无边框窗口 + `roundedCorners`，由 DWM 按系统圆角裁切 Acrylic；删除 setShape 与 22px 圆角逻辑；新增 `--radius-window: 8px`，最大化时置 0；GlassBackground 根层同步圆角 | 用户反馈 22px 弧度过大且圆角外仍有直角方块；透明窗口在 Windows 下按矩形图层合成，setShape 无法裁切 Acrylic 材质 | main/index.ts、styles/index.css、styles/tokens.css、GlassBackground.module.css；已在真实窗口截图确认；P-57 其余项仍需人工复验 |
@@ -1422,12 +1434,125 @@
 - 遗留：实际窗口视觉尚未验收；需要确认四色慢速流动、循环连续、噪点轻微、减少动态效果时静止，以及页面内容可读性。既有全量检查失败项不属于本任务，未修改。
 - 下一步：T-68 窗口人工确认与既有校验阻断清理；T-67 原验收项继续保留。
 
+### 会话 119 · 2026-12-01
+
+- 任务：T-68 补充（用户反馈「背景灰蒙蒙」）：在保留 Acrylic 透桌面的前提下做去灰调优；blocked（代码完成，窗口观感待确认；全量 lint 仍有既有阻断）。
+- 决策：DR-122；定位到灰色来自四层叠加——Acrylic 灰白 tint 透过 32% 半透明渐变、页内二次 `backdrop-filter` 模糊压色、四个互补色光斑大面积重叠互相中和、3% 灰度噪点。按用户选择「保留透桌面，只做去灰」，只提高颜色层覆盖率与光斑浓度，不改窗口材质与光斑几何，也不改 3% 噪点。
+- 改动：`src/renderer/styles/tokens.css`（设计稿渐变四处颜色 0.68 → 0.82、中性预设同步 0.82；四个光斑 alpha 0.48 / 0.44 / 0.42 / 0.42 → 0.58 / 0.54 / 0.52 / 0.52）；`src/renderer/components/GlassBackground.module.css`（移除根层 `backdrop-filter: blur(28px) saturate(125%)` 与 `-webkit-` 前缀、光斑 `opacity` .78 → .82，补 DR-122 注释）。
+- 验证：`pnpm lint` exit 1（16 处既有错误：`liquid-glass-bg.js` no-undef + 15 处 simple-import-sort，均不在本次改动文件中）；`pnpm typecheck` exit 0；`pnpm test` exit 0（55 文件 / 538 项通过）。
+- 遗留：实际窗口观感待人工确认（粉紫蓝是否明显、仍能看见桌面模糊、光斑与动效无回归）；P-57 保留。
+- 下一步：窗口内观感确认；清理仓库既有 lint 阻断后再复跑全量校验。
+
+### 会话 120 · 2026-12-01
+
+- 任务：T-68 三次调整（用户反馈「要做到干净通透的毛玻璃，现在不通透、发灰、圆形色块发暗」）；blocked（代码完成，需重启窗口确认观感）。
+- 排查：启动真实窗口逐层截图取证——`backgroundMaterial: 'acrylic'` 下把渐变与光斑临时置 0（纯系统材质）后采样到整窗中性灰 `#949494`，说明 Acrylic 对深色壁纸做了亮度混合，灰罩来自系统材质本身；叠加 82% 不透明渐变后桌面完全不可见，即「不通透」。
+- 决策：DR-123 取代 DR-122。放弃系统 Acrylic，改为透明窗口 + 渲染层自绘薄白玻璃；噪点层删除（薄玻璃下可见杂点，与「干净」冲突）；光斑 alpha 略降避免过饱和。
+- 改动：`src/main/index.ts`（去掉 `backgroundMaterial` 与 `roundedCorners`，`transparent: true`）；`GlassBackground.tsx`（删除噪点 SVG 与 `useId`）；`GlassBackground.module.css`（根层薄白玻璃 + `backdrop-filter: blur(28px) saturate(130%)`、删除 `.noise`）；`tokens.css`（设计稿 `rgba(255,255,255,0.66) → rgba(243,246,255,0.58)`、中性预设暖白 0.66 / 0.60、光斑 alpha 0.50 / 0.46 / 0.44 / 0.44）。
+- 验证：`pnpm typecheck` exit 0；`pnpm test` exit 0（55 文件 / 538 项）；`pnpm lint` 沿用会话 119 的 16 处既有错误，本次未新增（改动文件为 CSS 与注释）。
+- 遗留：主进程改动需重启 dev 才生效；重启后需确认桌面可透出、无灰罩、文字与白卡清晰，以及透明窗口下的圆角、拖动与最大化是否正常（失去 DWM 窗口阴影与原生桌面模糊）。
+- 下一步：重启窗口人工确认；若「无模糊」不可接受，再评估回到 Acrylic + 更薄彩色层的折中方案。
+
+### 会话 121 · 2026-12-01
+
+- 任务：T-68 定稿（用户反馈「这样太透，之前彩色通透那版效果好」）；blocked（代码完成，需重启窗口确认）。
+- 决策：DR-124 取代 DR-123 / DR-122；恢复 Acrylic + 系统圆角，渐变回到 30% 的四色薄底，光斑恢复高饱和 alpha（0.58 / 0.54 / 0.52 / 0.52），去掉根层 `backdrop-filter`，噪点层保持移除。
+- 改动：`src/main/index.ts`（恢复 `roundedCorners` / `backgroundMaterial: 'acrylic'`，移除 `transparent`）；`src/renderer/styles/tokens.css`（渐变四段 0.30、光斑 alpha 恢复、中性预设 0.40）；`GlassBackground.module.css`（删除 `backdrop-filter`）。
+- 验证：`pnpm typecheck` exit 0；`pnpm test` exit 0（55 文件 / 538 项）。
+- 遗留：主进程改动需重启 dev；重启后确认彩色通透观感、灰罩被光斑盖住、文字与白卡清晰。
+- 下一步：重启窗口人工确认后置 done。
+
+### 会话 122 · 2026-12-01
+
+- 任务：窗口按钮尺寸与位置微调（用户反馈右上角按钮偏小、上下与右侧间距不一致）。
+- 决策：DR-125；按钮 32×30 → 40×32、图标 14 → 16、间距 2 → 4；标题栏用 `margin-right: -16px` + `padding-right: 5px` 抵消外壳内边距，使上边距与右边距同为 5px。
+- 改动：`src/renderer/components/TitleBar.module.css`、`TitleBar.tsx`。
+- 验证：`pnpm typecheck` exit 0；`pnpm test` exit 0（55 文件 / 538 项）；真实窗口截图确认三个按钮右上角贴齐、上下与右侧留白一致。
+- 遗留：若仍觉得偏小，可再放大到 46×32（docs/10 历史规格）。
+- 下一步：确认观感后收尾。
+
+### 会话 123 · 2026-12-01
+
+- 任务：去掉窗口灰色边框（用户反馈「窗口有个灰色的边框」）。
+- 排查：DPI 感知截图逐像素采样，四边最外层均为 1px 灰色（左 170 / 上 178 / 右 175 / 下 146）；先移除渲染层 `clip-path` + 圆角后采样，灰线原样存在 → 排除 CSS，判定为 Windows 11 系统窗口边框（系统深色模式下偏灰）。
+- 决策：DR-126；用 `DwmSetWindowAttribute(DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE)` 关闭系统边框；Electron 无对应 API，通过一次隐藏 PowerShell P/Invoke 调用，失败自动回退。验证阶段临时改动的 `clip-path` / 圆角已回滚。
+- 改动：`src/main/index.ts`（新增 `removeNativeWindowBorder` 并在窗口创建后调用）。
+- 验证：手动对运行中窗口调用同一 API 返回 rc=0，四边灰色细线消失；`pnpm typecheck` exit 0；`pnpm test` 538 项通过；`pnpm lint` 仍为 16 处既有错误，本次文件无新增。
+- 遗留：需重启窗口让主进程改动生效；PowerShell 被策略禁用时边框会保留（不影响功能）。
+- 下一步：重启确认后置 done。
+
+### 会话 124 · 2026-12-01
+
+- 任务：增加玻璃边缘高光，强化「玻璃面板」质感（用户提议）。
+- 决策：DR-127；用 `::after` 叠层加顶部 1px 亮线、左右微弱内反光、底部极淡暗线，`border-radius: inherit` 跟随窗口圆角。
+- 改动：`src/renderer/components/GlassBackground.module.css`。
+- 验证：真实窗口采样顶部最外层 `244,242,252`（内层玻璃 `207,196,243`），左上角放大图确认高光沿圆角连贯、无生硬白边；`pnpm typecheck` exit 0；`pnpm test` 538 项通过。
+- 遗留：观感微调（亮度 / 是否加底部反射）待用户确认。
+- 下一步：确认后收尾。
+
+### 会话 125 · 2026-12-01
+
+- 任务：最大化 / 全屏时不显示玻璃高光边缘（用户反馈）。
+- 决策：DR-128；复用 `AppShell` 已写入的 `data-window-maximized`（最大化或全屏时为 true），在 CSS Module 内用 `:global()` 选择器让 `.root::after` 在该状态下 `display: none`。
+- 改动：`src/renderer/components/GlassBackground.module.css`。
+- 验证：`pnpm typecheck` exit 0；`pnpm test` 538 项通过；状态来源与 `--radius-window` 圆角共用同一个 `data-window-maximized`，最大化 / 全屏时 `::after` 不渲染。
+- 遗留：无。
+- 下一步：确认后收尾。
+
+### 会话 126 · 2026-12-01
+
+- 任务：系统深色主题下减弱玻璃高光（用户反馈顶部高光过于显眼）。
+- 决策：DR-129；`WindowState` 新增 `systemDark`，主进程启动时用「临时切 `themeSource='system'` 读取再还原」拿到系统深色偏好，渲染层写 `data-system-dark`，该状态下高光整体减弱约一半。
+- 改动：`src/shared/ipc-contract.ts`、`src/main/index.ts`、`src/renderer/components/AppShell.tsx`、`src/renderer/components/GlassBackground.module.css`。
+- 验证：独立 Electron 脚本实测 `themeSource='system'` 时 `shouldUseDarkColors=true`、还原 light 后为 false，读取方式可靠；`pnpm typecheck` exit 0；`pnpm test` 538 项通过。
+- 遗留：运行中切换系统主题需重启应用才生效（启动时读取一次）。
+- 下一步：重启确认深色系统下高光观感。
+
+### 会话 127 · 2026-12-01
+
+- 任务：去掉应用启动时调用 PowerShell 的行为（用户反馈电脑管家每次启动都告警，问是否必须）。
+- 排查：全仓库仅 `src/main/index.ts#removeNativeWindowBorder` 一处 `spawn('powershell.exe')`，用途为 DR-126 去除 Win11 1px 系统边框，与产品功能无关。
+- 决策：DR-130；改用 koffi 3.4.0 在进程内加载 `dwmapi.dll` 并调用 `DwmSetWindowAttribute`，去边框效果与失败回退行为保持不变，主进程不再引用 `node:child_process`。
+- 改动：`src/main/index.ts`、`package.json`（新增 koffi）、`pnpm-lock.yaml`、`pnpm-workspace.yaml`（`allowBuilds.koffi: true`，pnpm 自动追加 21 条 minimumReleaseAgeExclude）。
+- 验证：`tsc --noEmit`（node / web）exit 0；`vitest run` 55 个文件 / 538 项全部通过；`eslint .` 仍为 16 处既有错误（本次改动文件无新增）；`electron-vite build` 成功，产物 `out/main/index.js` 中 koffi 为外部依赖、无 powershell 残留；Electron 33.4.11 运行时 `require('koffi')` 与 `load('dwmapi.dll')` 正常；`electron-builder --win --dir --config.npmRebuild=false` exit 0，`app.asar` 内含 koffi 与 `@koromix/koffi-win32-x64`，`app.asar.unpacked` 内有 1.3MB `koffi.node`。
+- 遗留：直接 `electron-builder --dir` 在本机因 better-sqlite3 触发 node-gyp 重编（缺少 Visual Studio）失败，属既有环境问题；该次重编同时删除了 better-sqlite3 原有 `.node`，导致 `pnpm dev` 弹「数据库初始化失败 / Could not locate the bindings file」，已用 `prebuild-install`（runtime=electron、target=33.4.11、ABI v130）重新下载并恢复到 `build/Release/better_sqlite3.node`，`Electron` 下建库查询复验通过；`release/win-unpacked` 为跳过重编的验证产物。
+- 下一步：重启应用确认电脑管家不再告警、窗口四边仍无灰线。
+
+### 会话 128 · 2026-12-01
+
+- 任务：按用户确认的方案在打包配置中关闭原生模块自动重编。
+- 决策：DR-131；`electron-builder.yml` 增加 `npmRebuild: false`，打包不再触发 `@electron/rebuild` / node-gyp。
+- 改动：`electron-builder.yml`。
+- 验证：`electron-builder --win --dir` exit 0，日志为 `skipped dependencies rebuild reason=npmRebuild is set to false`；`node_modules` 内 `better_sqlite3.node` 保留（1.72MB），Electron 下建库查询通过；产物 `app.asar.unpacked` 同时包含 `better_sqlite3.node` 与 `koffi.node`。
+- 遗留：全新环境（清空 `node_modules`）首次打包前需先用 `prebuild-install`（runtime=electron、target=33.4.11）准备 ABI v130 的 `better_sqlite3.node`，否则产物会带入 Node ABI 版本。
+- 下一步：无。
+
+### 会话 129 · 2026-12-01
+
+- 任务：修复 `pnpm dist` 打包报错（用户反馈 packaging 阶段 `connect ETIMEDOUT 20.6.7.17:443`）。
+- 排查：直连 GitHub 下载 Electron 33.4.11 二进制超时；本机 `%LOCALAPPDATA%\electron\Cache` 仅有 v40.4.0，无 33.4.11；npmmirror 镜像 HEAD 请求返回 200。
+- 决策：DR-132；`electron-builder.yml` 增加 `electronDownload.mirror` 指向 npmmirror。
+- 改动：`electron-builder.yml`。
+- 验证：`pnpm dist` exit 0，成功产出 `release/LePic Setup 0.2.1.exe`（87.7MB）与 `release/LePic 0.2.1.exe`（80.3MB）；NSIS 与 portable 均构建完成；GitHub 发布因当前提交不是 tag 被跳过（预期行为）。
+- 遗留：未配置代码签名证书（沿用现状）；如需自动发布需打 tag 并配置 GH_TOKEN。
+- 下一步：无。
+
+### 会话 130 · 2026-12-01
+
+- 任务：修复安装包 / 免安装版打开只有空白窗口（用户反馈）。
+- 排查：`app.asar` 内缺少 `out/renderer`；本地 `out` 仅有 `main` 与 `preload`。原因是 `electron-vite dev` 不产出 renderer 且会覆盖上一次 build 结果，而 `dist` 脚本原为 `electron-builder --win`，不含构建步骤，先 `pnpm dev` 再 `pnpm dist` 就会打出没有页面的包。
+- 决策：DR-133；`pnpm dist` 改为 `pnpm build && electron-builder --win`。
+- 改动：`package.json`（`dist` 脚本）。
+- 验证：`pnpm dist` exit 0；`app.asar` 内含 `\out\renderer\index.html` 与 `index-*.js` / `index-*.css`；`release\win-unpacked\LePic.exe` 启动后主窗口存在、进程存活，`--enable-logging` 临时日志无 ERROR / ERR_FILE 记录。
+- 遗留：用户此前已安装的白屏 0.2.1 版本需用新产物重新安装或替换 portable。
+- 下一步：用户打开新产物确认界面正常。
+
 ## 6. 下一步（自动接续）
 
 > 新会话按以下字段自动领取任务；字段缺失、与 §2 看板冲突、依赖未满足时，**停止并询问，不要猜**。
 
-- **NEXT_TASK**: T-68（blocked：视频参考流动渐变已实现，待窗口观感确认；全量 lint / typecheck 仍有既有错误）；T-67 原验收项保留
-- **NEXT_REASON**: T-67 会话 116 采用非透明窗口 + 系统原生圆角方案（DR-119），已实测四角与无方块残留；全量 lint / typecheck 的失败项均来自其他文件（simple-import-sort 17 处、DatePicker.tsx:20），与本次改动无关。
+- **NEXT_TASK**: T-68（blocked：已按 DR-124 恢复 Acrylic + 彩色通透玻璃，需重启窗口确认观感；lint 仍有 16 处既有错误）；T-67 原验收项保留
+- **NEXT_REASON**: 会话 121 按用户确认的方向恢复系统 Acrylic 与圆角，渐变压到 30%、光斑恢复高饱和，作为「彩色通透」定稿；typecheck 与 test 已全绿，lint 失败项均与背景改动无关。
 - **NEXT_ACCEPTANCE**: 清理仓库既有 lint / typecheck 阻断后复跑全量校验；P-57 人工复验桌面模糊强度、最大化 / 全屏还原、主题切换与光斑动画。
 - **NEXT_DEPENDS**: —
 - **NEXT_MANUAL**: P-56（T-66 每日壁纸铺满布局：8 张卡片 4×2 等分铺满、图片裁切填充无留白与滚动、800×560 下日期 / 版权不溢出、详情与下载无回归）；P-49（M7 新设计验收：两套底色切换与持久化、光斑动画、侧栏 1100px 自动收起与白卡联动、五页白卡与空 / 错态风格统一、联想与搜索历史新样式、页标题 24px——T-44 / T-45 部分本次补验）；P-55（T-43 覆盖式详情：白卡内覆盖、图片水平 / 垂直居中、260px 紧凑信息栏（尺寸 / 大小 / 标签常驻、更多信息二级菜单、收藏与下载在右下）、队列水平居中、无顶部信息条、顶部居中 48px 液态玻璃 `×` 关闭按钮 hover 出现且白底可见、队列与信息栏仅在靠近其本体 24px 内显示 / 移出立即隐藏、图片中部移动不弹出、信息栏显示时右侧箭头左移不被遮挡、箭头可点击翻页、队列切图、下载 / 收藏 / 关注无回归、Esc 回网格、收藏 / 每日 / 关注页覆盖范围）；P-54（T-42 卡片交互与 hover 浮层）；P-53（T-41 跨列瀑布流）；P-52（T-40 首页工具栏）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换

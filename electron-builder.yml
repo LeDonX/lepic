@@ -14,6 +14,16 @@ asar: true
 asarUnpack:
   - '**/*.node'
 
+# DR-131：本机没有 Visual Studio，@electron/rebuild 会调用 node-gyp 重编原生模块，
+# 失败时还会删掉已有的 .node，导致开发环境数据库初始化失败。这里关闭自动重编，
+# 直接使用 node_modules 内已准备好的 Electron ABI 预编译（better-sqlite3 v130）。
+# 在全新环境首次打包前，需先用 prebuild-install（runtime=electron）准备好该 .node。
+npmRebuild: false
+
+# DR-132：国内直连 GitHub 下载 Electron 二进制会 connect ETIMEDOUT，统一走 npmmirror 镜像
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
+
 win:
   target:
     - target: nsis

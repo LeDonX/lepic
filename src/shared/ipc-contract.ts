@@ -81,6 +81,8 @@ export interface WindowState {
   maximized: boolean;
   focused: boolean;
   fullscreen: boolean;
+  /** DR-129：系统是否处于深色主题（启动时读取，用于调低玻璃高光） */
+  systemDark: boolean;
 }
 
 /** `page` 与 `lastId` 二选一；都未提供时取第 1 页（03 §7） */

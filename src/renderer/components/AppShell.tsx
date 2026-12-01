@@ -30,8 +30,13 @@ export function AppShell({
   children
 }: AppShellProps): ReactElement {
   useEffect(() => {
-    const updateWindowShape = (state: { maximized: boolean; fullscreen: boolean }): void => {
+    const updateWindowShape = (state: {
+      maximized: boolean;
+      fullscreen: boolean;
+      systemDark: boolean;
+    }): void => {
       document.documentElement.dataset.windowMaximized = String(state.maximized || state.fullscreen);
+      document.documentElement.dataset.systemDark = String(state.systemDark);
     };
     return window.booru.onWindowState(updateWindowShape);
   }, []);

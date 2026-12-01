@@ -19,18 +19,18 @@
   --muted: #9298a6;
   --danger: #e5484d;
 
-  /* DR-120：四色综合流动渐变，保留半透明底色与原生玻璃材质。 */
+  /* DR-120 / DR-124：四色薄底 + 高饱和光斑，在 Acrylic 灰罩上仍呈现紫 / 蓝 / 粉的「彩色通透玻璃」。 */
   --bg-gradient: linear-gradient(
     135deg,
-    rgba(246, 220, 197, 0.68) 0%,
-    rgba(245, 224, 233, 0.68) 35%,
-    rgba(220, 216, 250, 0.68) 70%,
-    rgba(201, 227, 250, 0.68) 100%
+    rgba(246, 220, 197, 0.3) 0%,
+    rgba(245, 224, 233, 0.3) 35%,
+    rgba(220, 216, 250, 0.3) 70%,
+    rgba(201, 227, 250, 0.3) 100%
   );
-  --bg-orb-1: rgba(179, 105, 255, 0.48);
-  --bg-orb-2: rgba(111, 170, 255, 0.44);
-  --bg-orb-3: rgba(255, 119, 170, 0.42);
-  --bg-orb-4: rgba(255, 190, 118, 0.42);
+  --bg-orb-1: rgba(179, 105, 255, 0.58);
+  --bg-orb-2: rgba(111, 170, 255, 0.54);
+  --bg-orb-3: rgba(255, 119, 170, 0.52);
+  --bg-orb-4: rgba(255, 190, 118, 0.52);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -61,7 +61,7 @@
   --control-radius: 12px;
   --control-radius-sm: 9px;
   --glass-surface: rgba(255, 255, 255, 0.62);
-  --glass-surface-strong: rgba(255, 255, 255, 0.82);
+  --glass-surface-strong: rgba(255, 255, 255, 0.0);
   --glass-border: rgba(255, 255, 255, 0.72);
   --glass-highlight: rgba(255, 255, 255, 0.9);
   --glass-shadow: 0 10px 30px rgba(76, 84, 110, 0.14), 0 2px 8px rgba(76, 84, 110, 0.08);
@@ -75,12 +75,12 @@
   --sidebar-collapse: 280ms;
 }
 
-/* DR-093：中性白灰底色预设 */
+/* DR-093 / DR-124：中性白灰底色预设 */
 :root[data-bg-preset='neutral'] {
   --bg-gradient: linear-gradient(
     135deg,
-    rgba(253, 251, 251, 0.68) 0%,
-    rgba(235, 237, 238, 0.68) 100%
+    rgba(253, 251, 251, 0.4) 0%,
+    rgba(235, 237, 238, 0.4) 100%
   );
 }
 
