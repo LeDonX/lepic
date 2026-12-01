@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>液态玻璃折射 · 示例</title>
+<style>
+  :root {
+    --blur: 10px;      /* 背景高斯模糊 */
+    --edge: 1px;       /* 边缘折射带宽 */
+    --tint: 0.18;      /* 玻璃白色底色透明度 */
+    --pad: 10px;       /* 折射层外扩，防止采样露边 */
+    --ink: #14202B;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: #0c1118;
+  }
+
+  html {
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
+  }
+
+  body {
+    font-family: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .scroll-content {
+    position: relative;
+    width: 100%;
+    background: linear-gradient(135deg, #152235, #4a1f47 46%, #0d1620);
+  }
+
+  .scroll-bg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ---------------- 玻璃搜索框 ---------------- */
+  .glassbar {
+    position: fixed;
+    top: 21vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(760px, 84vw);
+    height: 66px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, var(--tint));
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+    backdrop-filter: blur(var(--blur)) saturate(180%);
+    z-index: 3;
+  }
+
+  /* 边缘环：让折射副本只显示在玻璃边框内侧的一圈 */
+  .glassbar__lens {
+    position: absolute;
+    inset: calc(-1 * var(--pad));
+    pointer-events: none;
+  }
+
+  .glassbar__lens canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+  }
+
+  /* 描边 + 内阴影高光 */
+  .glassbar__edge {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.85),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.22),
+      inset 0 10px 18px -10px rgba(255, 255, 255, 0.7),
+      inset 0 -14px 22px -16px rgba(6, 12, 22, 0.4),
+      0 18px 40px -12px rgba(6, 12, 22, 0.45);
+  }
+
+  .glassbar__edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      105deg,
+      rgba(255, 255, 255, 0.3) 0%,
+      rgba(255, 255, 255, 0) 26%,
+      rgba(255, 255, 255, 0) 74%,
+      rgba(255, 255, 255, 0.18) 100%
+    );
+    mix-blend-mode: screen;
+  }
+
+  .glassbar__body {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 24px;
+  }
+
+  .glassbar__icon {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    opacity: 0.62;
+  }
+
+  .glassbar__input {
+    flex: 1;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 15.5px;
+    letter-spacing: 0.2px;
+    color: var(--ink);
+  }
+
+  .glassbar__input::placeholder {
+    color: rgba(20, 32, 43, 0.52);
+  }
+
+  .glassbar__kbd {
+    flex: none;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    color: rgba(20, 32, 43, 0.64);
+    background: rgba(20, 32, 43, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  /* ---------------- 装饰文字 ---------------- */
+  .badge {
+    position: fixed;
+    left: 24px;
+    top: 22px;
+    z-index: 4;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    box-shadow: 0 10px 24px -14px rgba(6, 12, 22, 0.55);
+  }
+
+  .tip {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 4;
+    margin: 0;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.86);
+    background: rgba(8, 14, 22, 0.28);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  /* ---------------- 参数面板 ---------------- */
+  .panel {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 5;
+    width: 236px;
+    padding: 14px;
+    border-radius: 16px;
+    font-size: 12px;
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+    box-shadow: 0 18px 38px -18px rgba(6, 12, 22, 0.55);
+  }
+
+  .panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+  }
+
+  .panel__head button {
+    border: 0;
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--ink);
+    background: rgba(20, 32, 43, 0.08);
+    cursor: pointer;
+  }
+
+  .panel__rows.is-collapsed { display: none; }
+
+  .row { margin-top: 10px; }
+
+  .row__top {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    color: rgba(20, 32, 43, 0.72);
+  }
+
+  .row__val {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(20, 32, 43, 0.16);
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid rgba(20, 32, 43, 0.18);
+    box-shadow: 0 2px 6px rgba(6, 12, 22, 0.25);
+  }
+</style>
+</head>
+<body>
+  <div class="scroll-content" id="scrollContent">
+    <img class="scroll-bg" id="bgImg" alt="" />
+  </div>
+
+  <div class="badge">液态玻璃折射 · Liquid Glass</div>
+
+  <div class="glassbar" id="glassbar">
+    <div class="glassbar__lens" id="lens">
+      <canvas id="lensCanvas"></canvas>
+    </div>
+
+    <div class="glassbar__edge"></div>
+
+    <div class="glassbar__body">
+      <svg class="glassbar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="M16 16l4.5 4.5" />
+      </svg>
+      <input class="glassbar__input" type="text" placeholder="搜索壁纸、标签或画师…" />
+      <span class="glassbar__kbd">Enter</span>
+    </div>
+  </div>
+
+  <p class="tip">向下滚动，观察背景内容在玻璃后流过 · 右下角可继续微调</p>
+
+  <aside class="panel">
+    <div class="panel__head">
+      <span>效果参数</span>
+      <button type="button" id="toggleBtn">收起</button>
+    </div>
+    <div class="panel__rows" id="panelRows">
+      <div class="row">
+        <div class="row__top"><span>背景模糊</span><output class="row__val" id="valBlur">10px</output></div>
+        <input type="range" id="ctlBlur" min="0" max="40" step="1" value="10" />
+      </div>
+      <div class="row">
+        <div class="row__top"><span>边缘折射</span><output class="row__val" id="valEdge">1px</output></div>
+        <input type="range" id="ctlEdge" min="0" max="24" step="1" value="1" />
+      </div>
+      <div class="row">
+        <div class="row__top"><span>折射强度</span><output class="row__val" id="valScale">20</output></div>
+        <input type="range" id="ctlScale" min="0" max="40" step="1" value="20" />
+      </div>
+      <div class="row">
+        <div class="row__top"><span>玻璃底色</span><output class="row__val" id="valTint">0.18</output></div>
+        <input type="range" id="ctlTint" min="0" max="0.6" step="0.01" value="0.18" />
+      </div>
+    </div>
+  </aside>
+
+<script src="./liquid-glass-bg.js"></script>
+<script>
+  const root = document.documentElement;
+  const glassbar = document.getElementById('glassbar');
+  const lens = document.getElementById('lens');
+  const lensCanvas = document.getElementById('lensCanvas');
+  const bgImg = document.getElementById('bgImg');
+
+  const PAD = 10;
+  let edgeWidth = 1;
+  let refractScale = 20;
+  let lastMaskKey = '';
+
+  let ringCache = null;
+  let ringKey = '';
+
+  /* 截取与页面背景逐像素对齐的副本（跟随滚动），在边缘环内按法线向内位移 → 透镜折射 */
+  function layoutRefract() {
+    if (!bgImg.naturalWidth || !bgImg.naturalHeight) return;
+
+    const rect = glassbar.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = rect.width + PAD * 2;
+    const cssH = rect.height + PAD * 2;
+    const W = Math.max(1, Math.round(cssW * dpr));
+    const H = Math.max(1, Math.round(cssH * dpr));
+
+    if (lensCanvas.width !== W || lensCanvas.height !== H) {
+      lensCanvas.width = W;
+      lensCanvas.height = H;
+      lensCanvas.style.width = cssW + 'px';
+      lensCanvas.style.height = cssH + 'px';
+    }
+
+    const ctx = lensCanvas.getContext('2d', { willReadFrequently: true });
+
+    /* 背景图 width:100% 铺满页面，按当前滚动偏移裁出玻璃所在区域 */
+    const vw = window.innerWidth;
+    const iw = bgImg.naturalWidth;
+    const ih = bgImg.naturalHeight;
+    const scale = iw / vw; // CSS px → 源 px
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+
+    const srcX = Math.min(Math.max((rect.left - PAD) * scale, 0), Math.max(0, iw - cssW * scale));
+    const srcY = Math.min(
+      Math.max((rect.top - PAD + scrollY) * scale, 0),
+      Math.max(0, ih - cssH * scale)
+    );
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(bgImg, srcX, srcY, cssW * scale, cssH * scale, 0, 0, W, H);
+
+    /* 边缘环遮罩：只保留玻璃边框内侧的一圈 */
+    const inset = PAD + edgeWidth;
+    const maskKey = Math.round(cssW) + '|' + Math.round(cssH) + '|' + inset;
+
+    if (maskKey !== lastMaskKey) {
+      lastMaskKey = maskKey;
+      const maskUrl = buildRingMask(cssW, cssH, inset);
+      lens.style.maskImage = 'url("' + maskUrl + '")';
+      lens.style.webkitMaskImage = 'url("' + maskUrl + '")';
+      lens.style.maskSize = cssW + 'px ' + cssH + 'px';
+      lens.style.webkitMaskSize = cssW + 'px ' + cssH + 'px';
+      lens.style.maskRepeat = 'no-repeat';
+      lens.style.webkitMaskRepeat = 'no-repeat';
+      lens.style.maskPosition = '0 0';
+      lens.style.webkitMaskPosition = '0 0';
+    }
+
+    if (edgeWidth <= 0 || refractScale <= 0) return;
+
+    const cache = buildRingCache(W, H, rect, dpr);
+    if (!cache.idx.length) return;
+
+    const src = ctx.getImageData(0, 0, W, H);
+    const out = ctx.createImageData(W, H);
+    out.data.set(src.data);
+
+    const s = src.data;
+    const d = out.data;
+    const idxArr = cache.idx;
+    const fxArr = cache.fx;
+    const fyArr = cache.fy;
+
+    for (let n = 0; n < idxArr.length; n++) {
+      const fx = fxArr[n];
+      const fy = fyArr[n];
+      const x0 = fx | 0;
+      const y0 = fy | 0;
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const i00 = (y0 * W + x0) * 4;
+      const i10 = i00 + 4;
+      const i01 = i00 + W * 4;
+      const i11 = i01 + 4;
+      const o = idxArr[n];
+
+      for (let c = 0; c < 3; c++) {
+        const top = s[i00 + c] * (1 - tx) + s[i10 + c] * tx;
+        const bot = s[i01 + c] * (1 - tx) + s[i11 + c] * tx;
+        d[o + c] = top * (1 - ty) + bot * ty;
+      }
+    }
+
+    ctx.putImageData(out, 0, 0);
+  }
+
+  /* 预计算边缘环内每个像素的位移采样坐标（尺寸/参数变化时才重建） */
+  function buildRingCache(W, H, rect, dpr) {
+    const key =
+      W + '|' + H + '|' + Math.round(rect.width) + '|' + Math.round(rect.height) +
+      '|' + edgeWidth + '|' + refractScale;
+    if (ringCache && ringKey === key) return ringCache;
+
+    const hw = (rect.width * dpr) / 2;
+    const hh = (rect.height * dpr) / 2;
+    const cx = PAD * dpr + hw;
+    const cy = PAD * dpr + hh;
+    const radius = Math.min(hw, hh);
+    const band = edgeWidth * dpr;
+    const amp = refractScale * 0.5 * dpr;
+
+    /* 圆角矩形 SDF：内部为负，绝对值即到边界的距离 */
+    const sd = (x, y) => {
+      const qx = Math.abs(x - cx) - (hw - radius);
+      const qy = Math.abs(y - cy) - (hh - radius);
+      const ax = Math.max(qx, 0);
+      const ay = Math.max(qy, 0);
+      return Math.hypot(ax, ay) + Math.min(Math.max(qx, qy), 0) - radius;
+    };
+
+    const idx = [];
+    const fxList = [];
+    const fyList = [];
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const px = x + 0.5;
+        const py = y + 0.5;
+        const depth = -sd(px, py);
+        if (depth <= 0 || depth >= band) continue;
+
+        const f = 1 - depth / band;
+        const t = f * f * (3 - 2 * f);
+
+        /* 法线朝外，取反即指向玻璃内部 */
+        const e = 0.8;
+        const gx = sd(px + e, py) - sd(px - e, py);
+        const gy = sd(px, py + e) - sd(px, py - e);
+        const len = Math.hypot(gx, gy) || 1;
+
+        const fx = px - (gx / len) * t * amp;
+        const fy = py - (gy / len) * t * amp;
+        if (fx < 0 || fy < 0 || fx >= W - 1 || fy >= H - 1) continue;
+
+        idx.push((y * W + x) * 4);
+        fxList.push(fx);
+        fyList.push(fy);
+      }
+    }
+
+    ringCache = {
+      idx: Int32Array.from(idx),
+      fx: Float32Array.from(fxList),
+      fy: Float32Array.from(fyList),
+    };
+    ringKey = key;
+    return ringCache;
+  }
+
+  /* 画一张「外白内空」的圆角环遮罩 */
+  function buildRingMask(W, H, inset) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(W * dpr));
+    c.height = Math.max(1, Math.round(H * dpr));
+
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    const innerW = Math.max(0, W - inset * 2);
+    const innerH = Math.max(0, H - inset * 2);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(inset, inset, innerW, innerH, innerH / 2);
+    } else {
+      ctx.rect(inset, inset, innerW, innerH);
+    }
+    ctx.fill();
+
+    return c.toDataURL('image/png');
+  }
+
+  /* ---- 参数面板 ---- */
+  const ctlBlur = document.getElementById('ctlBlur');
+  const ctlEdge = document.getElementById('ctlEdge');
+  const ctlScale = document.getElementById('ctlScale');
+  const ctlTint = document.getElementById('ctlTint');
+
+  ctlBlur.addEventListener('input', () => {
+    root.style.setProperty('--blur', ctlBlur.value + 'px');
+    document.getElementById('valBlur').textContent = ctlBlur.value + 'px';
+  });
+
+  ctlEdge.addEventListener('input', () => {
+    edgeWidth = Number(ctlEdge.value);
+    root.style.setProperty('--edge', edgeWidth + 'px');
+    document.getElementById('valEdge').textContent = edgeWidth + 'px';
+    layoutRefract();
+  });
+
+  ctlScale.addEventListener('input', () => {
+    refractScale = Number(ctlScale.value);
+    document.getElementById('valScale').textContent = String(refractScale);
+    layoutRefract();
+  });
+
+  ctlTint.addEventListener('input', () => {
+    root.style.setProperty('--tint', ctlTint.value);
+    document.getElementById('valTint').textContent = Number(ctlTint.value).toFixed(2);
+  });
+
+  document.getElementById('toggleBtn').addEventListener('click', (e) => {
+    const rows = document.getElementById('panelRows');
+    const collapsed = rows.classList.toggle('is-collapsed');
+    e.currentTarget.textContent = collapsed ? '展开' : '收起';
+  });
+
+  bgImg.addEventListener('error', () => { bgImg.style.display = 'none'; });
+  bgImg.addEventListener('load', layoutRefract);
+
+  /* 滚动 / 尺寸变化时按帧重绘，避免高频抖动 */
+  let framePending = false;
+  function scheduleRefract() {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => {
+      framePending = false;
+      layoutRefract();
+    });
+  }
+
+  window.addEventListener('scroll', scheduleRefract, { passive: true });
+  window.addEventListener('resize', scheduleRefract);
+
+  if (window.LG_BG) {
+    bgImg.src = window.LG_BG;
+    if (bgImg.complete && bgImg.naturalWidth) layoutRefract();
+    requestAnimationFrame(layoutRefract);
+  }
+</script>
+</body>
+</html>
