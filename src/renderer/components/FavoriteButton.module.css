@@ -1,0 +1,25 @@
+.star {
+  display: inline-grid;
+  place-items: center;
+  transform-origin: center;
+}
+
+.star[data-pop='true'] {
+  animation: star-pop 280ms cubic-bezier(.2, .82, .28, 1.16) both;
+}
+
+@keyframes star-pop {
+  0% { scale: .78; rotate: -8deg; }
+  58% { scale: 1.22; rotate: 5deg; }
+  100% { scale: 1; rotate: 0deg; }
+}
+
+:global(:root[data-motion='reduced']) .star[data-pop='true'] {
+  animation-duration: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-motion='system']) .star[data-pop='true'] {
+    animation-duration: 0s;
+  }
+}

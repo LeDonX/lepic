@@ -164,7 +164,7 @@ export function FollowsPanel({
     });
   }, [load, site]);
 
-  const toggleFavorite = useCallback((post: Post): void => {
+  const toggleFavorite = useCallback(async (post: Post): Promise<boolean> => {
     const wasFavorited = favoriteRef.current.has(post.id);
     const next = new Set(favoriteRef.current);
     if (wasFavorited) next.delete(post.id);
@@ -173,20 +173,19 @@ export function FollowsPanel({
     setFavoriteIds(next);
     setActionError(null);
 
-    void (async () => {
-      try {
-        const result = await window.booru.toggleFavorite({ site: post.site, post });
-        if (result.ok) return;
-        setActionError(result.error.message);
-      } catch {
-        setActionError('收藏操作失败');
-      }
-      const rollback = new Set(favoriteRef.current);
-      if (wasFavorited) rollback.add(post.id);
-      else rollback.delete(post.id);
-      favoriteRef.current = rollback;
-      setFavoriteIds(rollback);
-    })();
+    try {
+      const result = await window.booru.toggleFavorite({ site: post.site, post });
+      if (result.ok) return result.data.favorited;
+      setActionError(result.error.message);
+    } catch {
+      setActionError('收藏操作失败');
+    }
+    const rollback = new Set(favoriteRef.current);
+    if (wasFavorited) rollback.add(post.id);
+    else rollback.delete(post.id);
+    favoriteRef.current = rollback;
+    setFavoriteIds(rollback);
+    return false;
   }, []);
 
   const openPost = useCallback(

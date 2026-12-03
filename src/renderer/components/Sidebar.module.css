@@ -1,4 +1,8 @@
 .root {
+  --sidebar-divider-width: 0px;
+  --sidebar-icon-column: calc(
+    var(--sidebar-collapsed-width) - 2 * var(--space-2) - 2px - var(--sidebar-divider-width)
+  );
   display: flex;
   width: var(--sidebar-width);
   flex: none;
@@ -12,52 +16,48 @@
 .items {
   display: flex;
   min-height: 0;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-/* 侧栏开关固定在左下角（设计图二），展开时图标左对齐，收起时居中 */
-.collapse {
-  width: 100%;
-  height: 40px;
-  flex: none;
-  justify-content: flex-start;
-  margin-top: auto;
-  padding: 0 var(--space-3);
-}
-
-.collapseIcon {
-  color: var(--text-secondary);
-}
-
-.collapse:hover .collapseIcon {
-  color: var(--text-primary);
-}
-
 .item {
-  display: flex;
+  display: grid;
+  width: 100%;
   height: 44px;
+  flex: none;
+  grid-template-columns: var(--sidebar-icon-column) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-3);
+  padding: 0;
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--text-primary);
   font-size: var(--text-base);
   text-align: left;
-  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--motion-fast) ease-out,
-    color var(--motion-fast) ease-out,
-    padding var(--sidebar-collapse) ease,
-    gap var(--sidebar-collapse) ease;
+    color var(--motion-fast) ease-out;
 }
 
-.item:hover {
+.item:not(.collapse):hover {
   border-color: var(--glass-border);
   background-color: var(--glass-surface);
+}
+
+.collapse {
+  margin-top: auto;
+}
+
+.collapse svg {
+  rotate: 180deg;
+  transition: rotate var(--sidebar-collapse) ease;
+}
+
+.root[data-collapsed='true'] .collapse svg {
+  rotate: 0deg;
 }
 
 .item:focus-visible {
@@ -74,9 +74,10 @@
 
 .icon {
   display: grid;
+  grid-area: 1 / 1;
   width: 22px;
   height: 22px;
-  flex: none;
+  justify-self: center;
   place-items: center;
   color: currentColor;
 }
@@ -90,39 +91,31 @@
 }
 
 .label {
-  max-width: 120px;
+  grid-area: 1 / 2;
+  margin-inline-end: var(--space-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 1;
+  visibility: visible;
   transition:
-    opacity var(--motion-fast) ease-out,
-    max-width var(--sidebar-collapse) ease;
+    opacity 100ms ease var(--sidebar-collapse),
+    visibility 0s linear var(--sidebar-collapse);
 }
 
-/* DR-095：收起 68px，只显示图标。图标列与展开态保持同一左边距，
-   收起只收窄宽度并淡出文字，避免切换瞬间整列菜单跳位抖动 */
 .root[data-collapsed='true'] {
   width: var(--sidebar-collapsed-width);
 }
 
 .root[data-collapsed='true'] .label {
-  max-width: 0;
   opacity: 0;
-}
-
-/* 收起态图标与 hover 底色在 68px 内居中；padding / gap 随宽度一起过渡，展开收起不跳位 */
-.root[data-collapsed='true'] .item {
-  gap: 0;
-  padding: 0 calc((var(--sidebar-collapsed-width) - 2 * var(--space-2) - 22px) / 2);
-}
-
-.root[data-collapsed='true'] .collapse {
-  padding: 0 calc((var(--sidebar-collapsed-width) - 2 * var(--space-2) - 18px) / 2);
+  visibility: hidden;
+  transition: none;
 }
 
 :global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
-  border-right: 1px solid rgba(255, 255, 255, 0.2);
+  --sidebar-divider-width: 1px;
+  border-right: var(--sidebar-divider-width) solid rgba(255, 255, 255, 0.2);
 }
 
 :global(html[data-theme='light'][data-visual-style='sky-glass']) .item {
@@ -131,7 +124,7 @@
   text-shadow: var(--sky-control-text-shadow);
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .item:hover {
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .item:not(.collapse):hover {
   border-color: transparent;
   background: var(--sky-control-fill);
 }
@@ -144,8 +137,7 @@
   text-shadow: none;
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .item .icon,
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .collapse .collapseIcon {
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .item .icon {
   color: var(--sky-control-ink);
   filter: drop-shadow(var(--sky-control-text-shadow));
 }
@@ -153,12 +145,16 @@
 /* 05 §1：动效减弱时侧栏宽度切换不做过渡 */
 @media (prefers-reduced-motion: reduce) {
   :root[data-motion='system'] .root,
-  :root[data-motion='system'] .root .label {
+  :root[data-motion='system'] .root .item,
+  :root[data-motion='system'] .root .label,
+  :root[data-motion='system'] .root .collapse svg {
     transition: none;
   }
 }
 
 :root[data-motion='reduced'] .root,
-:root[data-motion='reduced'] .root .label {
+:root[data-motion='reduced'] .root .item,
+:root[data-motion='reduced'] .root .label,
+:root[data-motion='reduced'] .root .collapse svg {
   transition: none;
 }

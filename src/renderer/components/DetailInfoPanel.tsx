@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import styles from './DetailOverlay.module.css';
+import { FavoriteButton, type ToggleFavorite } from './FavoriteButton';
 import { ProgressBar } from './ProgressBar';
 import { TagList } from './TagList';
 import { Button, IconButton } from './ui/Button';
@@ -23,7 +24,7 @@ export interface DetailInfoPanelProps {
   post: Post;
   /** 02 §5.3 / T-21：收藏状态与切换，与已看独立 */
   favorited: boolean;
-  onToggleFavorite(post: Post): void;
+  onToggleFavorite: ToggleFavorite;
   /** 02 §5.3 / T-23：下载入队与当前任务状态文案 */
   downloadStatus: string | null;
   /** T-26：当前任务进度；null 表示总量未知，显示不定进度 */
@@ -208,18 +209,14 @@ export function DetailInfoPanel({
           </p>
         ) : null}
 
-        <IconButton
+        <FavoriteButton
+          key={`${post.site}:${post.id}`}
           size="sm"
-          type="button"
           className={styles.iconAction}
-          data-favorited={favorited ? 'true' : undefined}
-          aria-pressed={favorited}
-          aria-label={favorited ? '取消收藏' : '收藏'}
-          title={favorited ? '取消收藏' : '收藏'}
-          onClick={() => onToggleFavorite(post)}
-        >
-          <Icon name="star" filled={favorited} />
-        </IconButton>
+          post={post}
+          favorited={favorited}
+          onToggleFavorite={onToggleFavorite}
+        />
 
         {downloaded ? (
           <IconButton

@@ -4,6 +4,7 @@ import { postSelectionKey } from '@shared/selection';
 import type { CSSProperties, ReactElement } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import type { ToggleFavorite } from './FavoriteButton';
 import { PostCard } from './PostCard';
 
 const NEAR_END_PX = 300; // 02 §2.2：距底 300px 触发加载
@@ -22,7 +23,7 @@ export interface MasonryGridProps {
   onNearEnd(): void;
   /** 02 §2.2：瀑布末尾的统计信息，如"已显示 N 条" */
   footer?: string;
-  onToggleFavorite(post: Post): void;
+  onToggleFavorite: ToggleFavorite;
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 右键卡片菜单（DR-046），坐标透传给页面 */
   onContextMenu?(x: number, y: number): void;

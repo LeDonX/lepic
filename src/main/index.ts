@@ -47,6 +47,7 @@ function loadDwmApi() {
 const dwm = loadDwmApi();
 const acrylicMargins = new Int32Array([-1, -1, -1, -1]);
 const ACRYLIC_REFRESH_DELAY_MS = 250;
+const ACRYLIC_MAXIMIZE_REFRESH_INTERVAL_MS = 16;
 
 function getWindowHandle(window: BrowserWindow): number | bigint {
   const handle = window.getNativeWindowHandle();
@@ -99,6 +100,7 @@ function createMainWindow(): void {
   // 10 §4.3：状态变化推给渲染层；页面加载完成时补推一次，避免渲染层晚订阅拿不到初始值
   const pushWindowState = (): void => publishWindowState(window);
   let acrylicRefresh: NodeJS.Timeout | undefined;
+  let acrylicMaximizeRefresh: NodeJS.Timeout | undefined;
   const extendFrame = (): void => {
     if (!window.isDestroyed()) dwm?.extendFrame(getWindowHandle(window), acrylicMargins);
   };
@@ -106,16 +108,26 @@ function createMainWindow(): void {
     if (dwm) {
       setImmediate(extendFrame);
       clearTimeout(acrylicRefresh);
-      // Chromium can reset DWM frame margins again during the native animation.
-      acrylicRefresh = setTimeout(extendFrame, ACRYLIC_REFRESH_DELAY_MS);
+      acrylicRefresh = setTimeout(() => {
+        clearInterval(acrylicMaximizeRefresh);
+        extendFrame();
+      }, ACRYLIC_REFRESH_DELAY_MS);
     }
     pushWindowState();
   };
   window.on('show', updateFrame);
-  window.on('maximize', updateFrame);
+  window.on('maximize', () => {
+    if (dwm) {
+      // DR-137：最大化动画中 DWM 会回退到深灰，需要在动画期间补刷边距。
+      clearInterval(acrylicMaximizeRefresh);
+      acrylicMaximizeRefresh = setInterval(extendFrame, ACRYLIC_MAXIMIZE_REFRESH_INTERVAL_MS);
+    }
+    updateFrame();
+  });
   window.on('unmaximize', updateFrame);
   window.on('restore', updateFrame);
-  window.on('focus', pushWindowState);
+  // DR-136：从遮挡窗口切回时可能只收到 focus，需重新应用 Acrylic 的 DWM 边距。
+  window.on('focus', updateFrame);
   window.on('blur', pushWindowState);
   window.on('enter-full-screen', updateFrame);
   window.on('leave-full-screen', updateFrame);
@@ -127,6 +139,7 @@ function createMainWindow(): void {
 
   window.on('closed', () => {
     clearTimeout(acrylicRefresh);
+    clearInterval(acrylicMaximizeRefresh);
     if (mainWindow !== window) return;
     mainWindow = null;
     // DR-060：konachan 的隐藏 CF 窗口一直存在，`window-all-closed` 不会触发，

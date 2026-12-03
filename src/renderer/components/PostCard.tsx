@@ -2,8 +2,8 @@ import type { Post } from '@shared/models';
 import type { MouseEvent, ReactElement } from 'react';
 
 import { BadgeStack } from './BadgeStack';
+import { FavoriteButton, type ToggleFavorite } from './FavoriteButton';
 import { HoverMeta } from './HoverMeta';
-import { IconButton } from './ui/Button';
 import { Icon } from './ui/Icon';
 
 export interface PostCardProps {
@@ -17,7 +17,7 @@ export interface PostCardProps {
   /** 02 §7.1 / T-27：多选态由页面维护，卡片只展示与上报 */
   selected?: boolean;
   /** 提供时在卡片左上角显示收藏切换按钮；点击不会打开查看器 */
-  onToggleFavorite?(post: Post): void;
+  onToggleFavorite?: ToggleFavorite;
   /** 多选模式下显示勾选框；`shiftKey` 供页面做连选（DR-039：仅在 hover/focus 时可见） */
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 提供时右键打开卡片菜单（DR-046），坐标用于定位） */
@@ -56,11 +56,6 @@ export function PostCard({
   ]
     .filter((name) => name !== '')
     .join(' ');
-
-  const handleToggle = (event: MouseEvent<HTMLButtonElement>): void => {
-    event.stopPropagation();
-    onToggleFavorite?.(post);
-  };
 
   const handleToggleSelect = (event: MouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation();
@@ -119,18 +114,14 @@ export function PostCard({
       />
 
       {onToggleFavorite !== undefined && !selectMode ? (
-        <IconButton
+        <FavoriteButton
           size="sm"
-          type="button"
           className="post-card__favorite"
-          data-favorited={favorited ? 'true' : undefined}
-          aria-pressed={favorited}
-          aria-label={favorited ? `取消收藏 #${post.id}` : `收藏 #${post.id}`}
-          title={favorited ? '取消收藏' : '收藏'}
-          onClick={handleToggle}
-        >
-          <Icon name="star" filled={favorited} />
-        </IconButton>
+          post={post}
+          favorited={favorited}
+          includePostId
+          onToggleFavorite={onToggleFavorite}
+        />
       ) : null}
 
       {onToggleSelect !== undefined ? (

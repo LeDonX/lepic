@@ -22,6 +22,7 @@ import { inkFrames } from './detail-transition';
 import { DetailInfoPanel } from './DetailInfoPanel';
 import styles from './DetailOverlay.module.css';
 import { DetailQueue } from './DetailQueue';
+import { FavoriteButton, type ToggleFavorite } from './FavoriteButton';
 import { ImageProgress } from './ImageProgress';
 import { Button } from './ui/Button';
 import { Icon } from './ui/Icon';
@@ -33,7 +34,7 @@ export interface DetailOverlayProps {
   index: number;
   /** T-21：当前图片是否已收藏，与已看状态独立 */
   favorited: boolean;
-  onToggleFavorite(post: Post): void;
+  onToggleFavorite: ToggleFavorite;
   onIndexChange(index: number): void;
   onClose(): void;
   onTagSearch(name: string): void;
@@ -412,7 +413,7 @@ export function DetailOverlay({
         case 'F':
           if (post === undefined) break;
           event.preventDefault();
-          onToggleFavorite(post);
+          void onToggleFavorite(post);
           break;
         case 'd':
         case 'D':
@@ -510,16 +511,14 @@ export function DetailOverlay({
             >
               <Icon name="queue" />
             </Button>
-            <Button
+            <FavoriteButton
+              key={`${post.site}:${post.id}`}
               className={styles.toolButton}
               variant="ghost"
-              aria-label={favorited ? '取消收藏' : '收藏'}
-              title={favorited ? '取消收藏' : '收藏'}
-              aria-pressed={favorited}
-              onClick={() => onToggleFavorite(post)}
-            >
-              <Icon name="star" filled={favorited} />
-            </Button>
+              post={post}
+              favorited={favorited}
+              onToggleFavorite={onToggleFavorite}
+            />
             <Button
               className={styles.toolButton}
               variant="ghost"

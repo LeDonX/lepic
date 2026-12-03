@@ -325,7 +325,7 @@ export function SearchPage(): ReactElement {
 
   // T-21：收藏/取消收藏乐观更新，失败回滚并提示（05 §6）
   const toggleFavorite = useCallback(
-    (post: Post): void => {
+    async (post: Post): Promise<boolean> => {
       const wasFavorited = favoriteRef.current.has(post.id);
       updateFavorites((previous) => {
         const next = new Set(previous);
@@ -335,21 +335,20 @@ export function SearchPage(): ReactElement {
       });
       setFavoriteError(null);
 
-      void (async () => {
-        try {
-          const result = await window.booru.toggleFavorite({ site: post.site, post });
-          if (result.ok) return;
-          setFavoriteError(result.error.message);
-        } catch {
-          setFavoriteError('收藏操作失败');
-        }
-        updateFavorites((previous) => {
-          const next = new Set(previous);
-          if (wasFavorited) next.add(post.id);
-          else next.delete(post.id);
-          return next;
-        });
-      })();
+      try {
+        const result = await window.booru.toggleFavorite({ site: post.site, post });
+        if (result.ok) return result.data.favorited;
+        setFavoriteError(result.error.message);
+      } catch {
+        setFavoriteError('收藏操作失败');
+      }
+      updateFavorites((previous) => {
+        const next = new Set(previous);
+        if (wasFavorited) next.add(post.id);
+        else next.delete(post.id);
+        return next;
+      });
+      return false;
     },
     [updateFavorites]
   );

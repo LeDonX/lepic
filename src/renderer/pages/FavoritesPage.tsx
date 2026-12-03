@@ -172,7 +172,7 @@ export function FavoritesPage(): ReactElement {
     };
   }, [loadFavorites]);
 
-  const toggleFavorite = useCallback((post: Post): void => {
+  const toggleFavorite = useCallback(async (post: Post): Promise<boolean> => {
     const wasFavorited = favoriteRef.current.has(post.id);
     const next = new Set(favoriteRef.current);
     if (wasFavorited) next.delete(post.id);
@@ -181,27 +181,26 @@ export function FavoritesPage(): ReactElement {
     setFavoriteIds(next);
     setActionError(null);
 
-    void (async () => {
-      try {
-        const result = await window.booru.toggleFavorite({ site: post.site, post });
-        if (result.ok) {
-          // 收藏页取消收藏后立即从列表移除；收藏与已看独立，不动 viewedIds
-          if (!result.data.favorited) {
-            setPosts((previous) => previous.filter((item) => item.id !== post.id));
-            setViewerIndex(null);
-          }
-          return;
+    try {
+      const result = await window.booru.toggleFavorite({ site: post.site, post });
+      if (result.ok) {
+        // 收藏页取消收藏后立即从列表移除；收藏与已看独立，不动 viewedIds
+        if (!result.data.favorited) {
+          setPosts((previous) => previous.filter((item) => item.id !== post.id));
+          setViewerIndex(null);
         }
-        setActionError(result.error.message);
-      } catch {
-        setActionError('收藏操作失败');
+        return result.data.favorited;
       }
-      const rollback = new Set(favoriteRef.current);
-      if (wasFavorited) rollback.add(post.id);
-      else rollback.delete(post.id);
-      favoriteRef.current = rollback;
-      setFavoriteIds(rollback);
-    })();
+      setActionError(result.error.message);
+    } catch {
+      setActionError('收藏操作失败');
+    }
+    const rollback = new Set(favoriteRef.current);
+    if (wasFavorited) rollback.add(post.id);
+    else rollback.delete(post.id);
+    favoriteRef.current = rollback;
+    setFavoriteIds(rollback);
+    return false;
   }, []);
 
   const handleSortChange = (value: string): void => {

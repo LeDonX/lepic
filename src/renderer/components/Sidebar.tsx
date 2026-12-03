@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
+import { Fragment } from 'react';
 
 import { type PageId, VISIBLE_NAV_ITEMS } from '../navigation';
 import styles from './Sidebar.module.css';
-import { IconButton } from './ui/Button';
 
 interface SidebarProps {
   activePage: PageId;
@@ -11,7 +11,7 @@ interface SidebarProps {
   onToggleSidebar: () => void;
 }
 
-/** 07 DR-095：五项菜单直接位于玻璃背景上，无独立卡片；收起后只显示图标 */
+/** 07 DR-140：图标列常驻，展开后显示菜单标签。 */
 export function Sidebar({
   activePage,
   collapsed,
@@ -23,52 +23,37 @@ export function Sidebar({
     <aside className={styles.root} data-collapsed={collapsed}>
       <nav className={styles.items} aria-label="主导航">
         {VISIBLE_NAV_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={styles.item}
-            aria-current={activePage === item.id ? 'page' : undefined}
-            title={collapsed ? item.label : undefined}
-            onClick={() => {
-              onNavigate(item.id);
-            }}
-          >
-            <span className={styles.icon} aria-hidden="true">
-              <NavIcon id={item.id} />
-            </span>
-            <span className={styles.label}>{item.label}</span>
-          </button>
+          <Fragment key={item.id}>
+            {item.id === 'settings' && (
+              <button
+                type="button"
+                className={`${styles.item} ${styles.collapse}`}
+                aria-label={toggleLabel}
+                aria-expanded={!collapsed}
+                onClick={onToggleSidebar}
+              >
+                <span className={styles.icon} aria-hidden="true">
+                  <svg {...iconProps} width="18" height="18">
+                    <path d="M6 6l6 6-6 6M12 6l6 6-6 6" />
+                  </svg>
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.item}
+              aria-label={item.label}
+              aria-current={activePage === item.id ? 'page' : undefined}
+              onClick={() => onNavigate(item.id)}
+            >
+              <span className={styles.icon} aria-hidden="true">
+                <NavIcon id={item.id} />
+              </span>
+              <span className={styles.label}>{item.label}</span>
+            </button>
+          </Fragment>
         ))}
       </nav>
-      <IconButton
-        size="sm"
-        variant="ghost"
-        type="button"
-        className={styles.collapse}
-        aria-label={toggleLabel}
-        aria-expanded={!collapsed}
-        title={toggleLabel}
-        onClick={onToggleSidebar}
-      >
-        <svg
-          className={styles.collapseIcon}
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {collapsed ? (
-            <path d="M6 6l6 6-6 6M12 6l6 6-6 6" />
-          ) : (
-            <path d="M18 6l-6 6 6 6M12 6l-6 6 6 6" />
-          )}
-        </svg>
-      </IconButton>
     </aside>
   );
 }

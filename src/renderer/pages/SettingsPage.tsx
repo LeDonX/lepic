@@ -506,6 +506,7 @@ export function SettingsPage(): ReactElement {
               checked={draft.hostmap.enabled}
               label="启用 IP 映射"
               disabled={busy}
+              draggable={draft.appearance.visualStyle === 'sky-glass'}
               onChange={(checked) => {
                 updateDraft((current) => ({
                   ...current,
@@ -704,6 +705,7 @@ export function SettingsPage(): ReactElement {
               checked={draft.content.allowExplicit}
               label="允许 R18（explicit）"
               disabled={busy}
+              draggable={draft.appearance.visualStyle === 'sky-glass'}
               onChange={handleExplicitToggle}
             />
           </div>

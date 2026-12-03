@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LePic · 按钮动效选型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+      color: #171e1b;
+      background: #f3f5f1;
+      --muted: #505e56;
+      --edge: #d6ded6;
+      --accent: #216450;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #00825f; outline-offset: 3px; }
+    main { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 24px 0 48px; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; padding: 0 0 20px; border-bottom: 1px solid var(--edge); }
+    h1 { margin: 0; font-size: 25px; line-height: 1.3; }
+    .brand { margin-right: 8px; color: var(--accent); }
+    #selection { margin: 0; color: var(--muted); font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; margin-top: 18px; }
+    .card { min-width: 0; border: 1px solid var(--edge); border-radius: 8px; background: #fff; overflow: hidden; }
+    .card:has(input:checked) { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .stage { position: relative; isolation: isolate; display: grid; place-items: center; height: 136px; overflow: hidden; background: var(--stage, #eaf1ed); border-bottom: 1px solid var(--edge); }
+    .stage[data-effect='foil'], .stage[data-effect='beam'] { background: #1b2724; }
+    .stage[data-effect='burst'] { --stage: #ffedf0; --accent: #aa315f; }
+    .stage[data-effect='confetti'] { --stage: #f9efe1; --accent: #8d4a23; }
+    .stage[data-effect='counter'] { --stage: #f4edf7; --accent: #714783; }
+    .stage[data-effect='loading'] { --stage: #eaf0fa; --accent: #345883; }
+    .stage[data-effect='lightbox'] { --stage: #e7efe6; }
+    .info { display: grid; gap: 10px; padding: 12px 13px 13px; }
+    .info h2 { margin: 0; font-size: 15px; line-height: 1.45; }
+    .metadata { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: space-between; font-size: 12px; }
+    .source { color: var(--muted); overflow-wrap: anywhere; text-underline-offset: 3px; }
+    .pick { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer; }
+    .pick input { margin: 0; accent-color: var(--accent); }
+    .demo { position: relative; z-index: 1; display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 40px; max-width: calc(100% - 24px); padding: 0 15px; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: white; font-size: 13px; font-weight: 650; white-space: nowrap; }
+    .demo:active { filter: brightness(.92); }
+    .demo[aria-disabled='true'] { cursor: progress; }
+    .demo-light { background: #fff; color: var(--accent); border-color: #d1dcd3; }
+    .foil { isolation: isolate; overflow: hidden; background: #28403a; border-color: #648d7e; }
+    .foil-glint { position: absolute; z-index: -1; inset: -80% 0; opacity: 0; background: linear-gradient(105deg, transparent 24%, #bdf8d36b 43%, #eefff5 50%, #a3f3e755 57%, transparent 77%); pointer-events: none; }
+    .beam { position: relative; z-index: 1; border-radius: 10px; padding: 2px; isolation: isolate; overflow: hidden; background: #637c74; }
+    .beam .demo { max-width: none; background: #243431; }
+    .beam-ray { position: absolute; z-index: -1; inset: -110%; background: conic-gradient(from 0deg, transparent 0deg 265deg, #52e4b8 302deg, #fff5a5 341deg, transparent 359deg); opacity: 0; }
+    .label-window { position: relative; display: block; width: 94px; height: 21px; overflow: hidden; }
+    .label-window span { display: grid; position: absolute; inset: 0; place-items: center; }
+    .segments { position: relative; isolation: isolate; display: flex; gap: 2px; padding: 4px; border: 1px solid #c6d8cf; border-radius: 9px; background: #dce8e1; }
+    .segment { display: grid; position: relative; place-items: center; width: 51px; height: 34px; padding: 0; border: 0; background: transparent; border-radius: 6px; color: #284d3e; font-size: 13px; }
+    .segment[aria-pressed='true'] { color: #143c2d; font-weight: 700; }
+    .indicator { position: absolute; z-index: -1; width: 51px; height: 34px; left: 4px; top: 4px; border-radius: 6px; background: #fff; box-shadow: 0 2px 6px #345c3f30; }
+    .counter-window { display: inline-grid; position: relative; width: 2.4em; height: 1.3em; font-variant-numeric: tabular-nums; overflow: hidden; }
+    .counter-window span { grid-area: 1 / 1; }
+    .tile-board { position: absolute; z-index: -1; inset: 0; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(5, 1fr); overflow: hidden; }
+    .tile-board span { border: 1px solid #c2d9ce; border-width: 0 1px 1px 0; background: #54ba8722; }
+    .morph { display: grid; gap: 4px; align-content: center; width: 108px; height: 40px; transition: width 360ms cubic-bezier(.2,.8,.22,1), height 360ms cubic-bezier(.2,.8,.22,1), background-color 240ms, color 240ms; }
+    .morph[aria-expanded='true'] { width: 180px; height: 91px; color: #18372b; background: #fff; border-color: #c1d5ca; }
+    .morph small { display: none; color: #4e675a; font-size: 11px; font-weight: 500; }
+    .morph[aria-expanded='true'] small { display: block; }
+    .heart { font-size: 21px; min-width: 44px; padding: 0 10px; }
+    .particle { position: absolute; z-index: 2; pointer-events: none; }
+    .spark { left: 50%; top: 50%; width: 5px; height: 15px; border-radius: 3px; }
+    .paper { left: 50%; top: 49%; width: 6px; height: 10px; border-radius: 1px; }
+    .spinner { width: 14px; height: 14px; border: 2px solid #fff7; border-top-color: #fff; border-radius: 50%; animation: spin 620ms linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 540px) { main { width: calc(100% - 24px); padding-top: 16px; } .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><span class="brand">LePic</span>按钮动效选型</h1>
+      <p id="selection" aria-live="polite">尚未选择</p>
+    </header>
+    <section id="examples" class="grid" aria-label="十种按钮动效"></section>
+  </main>
+  <script>
+    const repos = {
+      magic: ['Magic UI', '23,854', 'magicuidesign/magicui', 'main/apps/www/registry/magicui/'],
+      primitives: ['Motion Primitives', '7,092', 'ibelick/motion-primitives', 'main/app/docs/'],
+      motion: ['Motion', '36,048', 'motiondivision/motion', 'main/dev/react/src/tests/'],
+      mojs: ['mo.js', '18,961', 'mojs/mojs', 'main/src/'],
+      confetti: ['canvas-confetti', '12,876', 'catdad/canvas-confetti', 'master/'],
+      spinner: ['SVG Spinners', '7,036', 'n3r4zzurr0/svg-spinners', 'main/svg-css/']
+    };
+    // Local click adaptations of the linked examples. Repository stars were checked on 2026-12-03.
+    const examples = [
+      ['金属反光扫过', 'foil', 'magic', 'shiny-button.tsx', '<button class="demo foil"><span class="foil-glint" aria-hidden="true"></span>应用外观</button>'],
+      ['光束沿边框跑动', 'beam', 'magic', 'border-beam.tsx', '<div class="beam"><span class="beam-ray" aria-hidden="true"></span><button class="demo">激活边框</button></div>'],
+      ['文字翻页确认', 'subscribe', 'magic', 'animated-subscribe-button.tsx', '<button class="demo" aria-pressed="false"><span class="label-window"><span>加入收藏</span></span></button>'],
+      ['选中底板滑动', 'segments', 'primitives', 'animated-background/segmented-control.tsx', '<div class="segments" role="group" aria-label="图片排序"><span class="indicator" aria-hidden="true"></span><button class="segment" aria-pressed="true">最新</button><button class="segment" aria-pressed="false">热门</button><button class="segment" aria-pressed="false">收藏</button></div>'],
+      ['数字滚动更新', 'counter', 'primitives', 'animated-number/animated-number-counter.tsx', '<button class="demo demo-light">收藏 <span class="counter-window"><span>24</span></span></button>'],
+      ['像素格逐圈点亮', 'grid', 'magic', 'interactive-grid-pattern.tsx', '<div class="tile-board" aria-hidden="true"></div><button class="demo demo-light">点亮网格</button>'],
+      ['按钮展开为面板', 'lightbox', 'motion', 'layout-shared-lightbox-crossfade.tsx', '<button class="demo morph" aria-expanded="false"><span>打开详情</span><small>2560 × 1440 · PNG</small></button>'],
+      ['收藏星芒绽放', 'burst', 'mojs', 'burst.babel.js', '<button class="demo demo-light heart" aria-label="收藏" aria-pressed="false">♡</button>'],
+      ['彩屑喷出后落下', 'confetti', 'confetti', 'README.md', '<button class="demo">完成下载</button>'],
+      ['加载环转为完成', 'loading', 'spinner', '90-ring-with-bg.svg', '<button class="demo">提交保存</button>']
+    ];
+
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const grid = document.getElementById('examples');
+    const selection = document.getElementById('selection');
+
+    function play(element, frames, duration, options) {
+      return element.animate(frames, {
+        duration: reduceMotion.matches ? 0 : duration,
+        easing: 'cubic-bezier(.2,.72,.25,1)',
+        ...options,
+        delay: reduceMotion.matches ? 0 : options?.delay ?? 0
+      });
+    }
+
+    function replaceText(window, text, duration, direction = 1) {
+      window.replaceChildren(window.lastElementChild);
+      const previous = window.firstElementChild;
+      previous.getAnimations().forEach((animation) => animation.cancel());
+      const next = document.createElement('span');
+      next.textContent = text;
+      window.append(next);
+      play(previous, [{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${-direction * 100}%)`, opacity: 0 }], duration).onfinish = () => previous.remove();
+      play(next, [{ transform: `translateY(${direction * 100}%)`, opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], duration);
+    }
+
+    function particle(stage, kind, color, frames, duration) {
+      const item = document.createElement('span');
+      item.className = `particle ${kind}`;
+      item.setAttribute('aria-hidden', 'true');
+      item.style.background = color;
+      stage.append(item);
+      play(item, frames, duration).onfinish = () => item.remove();
+    }
+
+    function bindPreview(effect, stage) {
+      const button = stage.querySelector('button');
+      if (effect === 'foil' || effect === 'beam') {
+        const foil = effect === 'foil';
+        const light = stage.querySelector(foil ? '.foil-glint' : '.beam-ray');
+        button.addEventListener('click', () => {
+          light.getAnimations().forEach((animation) => animation.cancel());
+          play(light, foil ? [
+            { transform: 'translateX(-100%)', opacity: 0 },
+            { opacity: 1, offset: .22 },
+            { transform: 'translateX(100%)', opacity: 0 }
+          ] : [
+            { transform: 'rotate(0deg)', opacity: 0 },
+            { opacity: 1, offset: .12 },
+            { opacity: 1, offset: .8 },
+            { transform: 'rotate(400deg)', opacity: 0 }
+          ], foil ? 660 : 1000);
+        });
+        return;
+      }
+      if (effect === 'segments') {
+        const buttons = [...stage.querySelectorAll('button')];
+        const indicator = stage.querySelector('.indicator');
+        buttons.forEach((segment, index) => segment.addEventListener('click', () => {
+          const before = getComputedStyle(indicator).transform;
+          indicator.getAnimations().forEach((animation) => animation.cancel());
+          const after = `translateX(${buttons[index].offsetLeft - buttons[0].offsetLeft}px)`;
+          indicator.style.transform = after;
+          play(indicator, [{ transform: before }, { transform: after }], 340, { easing: 'cubic-bezier(.24,1.28,.46,1)' });
+          buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === segment)));
+        }));
+        return;
+      }
+
+      if (effect === 'subscribe' || effect === 'counter') {
+        const viewport = button.querySelector('span');
+        let count = 24;
+        button.addEventListener('click', () => {
+          if (effect === 'counter') {
+            count = count === 99 ? 24 : count + 1;
+            replaceText(viewport, String(count), 310, count === 24 ? -1 : 1);
+            return;
+          }
+          const isSaved = button.getAttribute('aria-pressed') === 'true';
+          button.setAttribute('aria-pressed', String(!isSaved));
+          replaceText(viewport, isSaved ? '加入收藏' : '✓ 已收藏', 320, isSaved ? -1 : 1);
+        });
+        return;
+      }
+
+      if (effect === 'grid') {
+        const board = stage.querySelector('.tile-board');
+        const tiles = Array.from({ length: 45 }, () => board.appendChild(document.createElement('span')));
+        button.addEventListener('click', (event) => {
+          const rect = board.getBoundingClientRect();
+          const column = event.detail ? (event.clientX - rect.x) / rect.width * 9 : 4.5;
+          const row = event.detail ? (event.clientY - rect.y) / rect.height * 5 : 2.5;
+          tiles.forEach((tile, index) => {
+            tile.getAnimations().forEach((animation) => animation.cancel());
+            const distance = Math.hypot(index % 9 + .5 - column, Math.floor(index / 9) + .5 - row);
+            play(tile, [
+              { backgroundColor: '#54ba8722', scale: 1 },
+              { backgroundColor: '#79e5ac', scale: .8, offset: .32 },
+              { backgroundColor: '#54ba8722', scale: 1 }
+            ], 500, { delay: distance * 62 });
+          });
+        });
+        return;
+      }
+
+      if (effect === 'lightbox') {
+        button.addEventListener('click', () => {
+          const open = button.getAttribute('aria-expanded') !== 'true';
+          button.setAttribute('aria-expanded', String(open));
+          button.querySelector('span').textContent = open ? '关闭预览' : '打开详情';
+          if (open) play(button.querySelector('small'), [{ opacity: 0 }, { opacity: 1 }], 190, { delay: 160, fill: 'backwards' });
+        });
+        return;
+      }
+
+      if (effect === 'burst' || effect === 'confetti') {
+        const isBurst = effect === 'burst';
+        const palette = isBurst ? ['#aa315f', '#dc5b85', '#d58052'] : ['#ce6456', '#6f8c40', '#ca9441', '#3e8191'];
+        button.addEventListener('click', () => {
+          stage.querySelectorAll('.particle').forEach((item) => item.remove());
+          if (isBurst) {
+            const liked = button.getAttribute('aria-pressed') === 'true';
+            button.setAttribute('aria-pressed', String(!liked));
+            button.textContent = liked ? '♡' : '♥';
+            if (liked) return;
+          }
+          if (reduceMotion.matches) return;
+          for (let index = 0; index < (isBurst ? 10 : 26); index += 1) {
+            if (isBurst) {
+              const angle = index * 36;
+              const outward = `translate(-50%,-50%) rotate(${angle}deg)`;
+              particle(stage, 'spark', palette[index % palette.length], [
+                { transform: `${outward} translateY(-15px) scaleY(.25)`, opacity: 0 },
+                { transform: `${outward} translateY(-34px)`, opacity: 1, offset: .34 },
+                { transform: `${outward} translateY(-59px) scaleY(0)`, opacity: 0 }
+              ], 570 + index % 3 * 27);
+            } else {
+              const x = (Math.random() - .5) * 165;
+              const height = 26 + Math.random() * 35;
+              const turn = (Math.random() - .5) * 680;
+              particle(stage, 'paper', palette[index % palette.length], [
+                { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+                { transform: `translate(${x * .75}px,${-height}px) rotate(${turn * .4}deg)`, opacity: 1, offset: .36 },
+                { transform: `translate(${x}px,75px) rotate(${turn}deg)`, opacity: 0 }
+              ], 700 + index % 7 * 65);
+            }
+          }
+        });
+        return;
+      }
+
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-disabled') === 'true') return;
+        button.setAttribute('aria-disabled', 'true');
+        button.setAttribute('aria-busy', 'true');
+        button.innerHTML = '<span class="spinner" aria-hidden="true"></span>保存中';
+        setTimeout(() => {
+          button.textContent = '✓ 已保存';
+          button.removeAttribute('aria-disabled');
+          button.removeAttribute('aria-busy');
+        }, 850);
+      });
+    }
+
+    examples.forEach(([name, effect, repoKey, file, preview], index) => {
+      const number = String(index + 1).padStart(2, '0');
+      const title = `${number} ${name}`;
+      const [sourceName, stars, repo, prefix] = repos[repoKey];
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="stage" data-effect="${effect}">${preview}</div>
+        <div class="info">
+          <h2>${title}</h2>
+          <div class="metadata">
+            <a class="source" href="https://github.com/${repo}/blob/${prefix}${file}" target="_blank" rel="noopener noreferrer">${sourceName} · ★ ${stars}</a>
+            <label class="pick"><input type="radio" name="favorite" aria-label="选择 ${title}">选这款</label>
+          </div>
+        </div>`;
+      bindPreview(effect, card.querySelector('.stage'));
+      card.querySelector('input').addEventListener('change', () => { selection.textContent = `已选 ${title}`; });
+      grid.append(card);
+    });
+  </script>
+</body>
+</html>

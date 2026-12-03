@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import type { ReactElement } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { ToggleFavorite } from './FavoriteButton';
 import { PostCard } from './PostCard';
 
 const COLUMN_MIN_WIDTH = 220; // 02 §2.2 / §12：列宽 220–260
@@ -24,7 +25,7 @@ export interface PostGridProps {
   onNearEnd(): void;
   /** 02 §6.3：内容填不满视口时上报，供隐藏已看自动补页 */
   onUnderfilled?(): void;
-  onToggleFavorite(post: Post): void;
+  onToggleFavorite: ToggleFavorite;
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 右键卡片菜单（DR-046），坐标透传给页面 */
   onContextMenu?(x: number, y: number): void;

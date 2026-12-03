@@ -83,24 +83,24 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
     void loadFavorites();
   }, [active, load, loadFavorites]);
 
-  const toggleFavorite = useCallback((post: Post): void => {
-    void (async () => {
-      try {
-        const result = await window.booru.toggleFavorite({ site: post.site, post });
-        if (!result.ok) {
-          setActionError(result.error.message);
-          return;
-        }
-        setFavoriteIds((previous) => {
-          const next = new Set(previous);
-          if (result.data.favorited) next.add(post.id);
-          else next.delete(post.id);
-          return next;
-        });
-      } catch {
-        setActionError('收藏操作失败，请稍后重试');
+  const toggleFavorite = useCallback(async (post: Post): Promise<boolean> => {
+    try {
+      const result = await window.booru.toggleFavorite({ site: post.site, post });
+      if (!result.ok) {
+        setActionError(result.error.message);
+        return false;
       }
-    })();
+      setFavoriteIds((previous) => {
+        const next = new Set(previous);
+        if (result.data.favorited) next.add(post.id);
+        else next.delete(post.id);
+        return next;
+      });
+      return result.data.favorited;
+    } catch {
+      setActionError('收藏操作失败，请稍后重试');
+      return false;
+    }
   }, []);
 
   const current = viewerIndex !== null ? posts[viewerIndex] : undefined;

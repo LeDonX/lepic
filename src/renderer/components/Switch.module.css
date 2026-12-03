@@ -67,3 +67,41 @@
 .label {
   white-space: nowrap;
 }
+
+.track[data-draggable] {
+  width: 42px;
+  border-color: var(--glass-border);
+  background-color: var(--sky-control-fill);
+  box-shadow: inset 0 1px 2px rgb(31 65 102 / 14%);
+  touch-action: pan-y;
+}
+
+.root[data-checked='true'] .track[data-draggable] {
+  background-color: var(--primary);
+}
+
+.track[data-draggable] .thumb {
+  width: 20px;
+  border-radius: 999px;
+  background-color: var(--sky-control-ink);
+  box-shadow: 0 1px 3px rgb(31 65 102 / 32%);
+  transition: transform 220ms cubic-bezier(.2, .8, .25, 1);
+}
+
+.root[data-checked='true'] .track[data-draggable] .thumb {
+  background-color: var(--sky-control-ink);
+}
+
+.track[data-dragging] .thumb {
+  transition: none;
+}
+
+:global(:root[data-motion='reduced']) .track[data-draggable] .thumb {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-motion='system']) .track[data-draggable] .thumb {
+    transition: none;
+  }
+}
