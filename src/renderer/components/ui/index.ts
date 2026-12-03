@@ -1,10 +1,10 @@
-export { Button, IconButton } from './Button';
-export { Popover } from './Popover';
-export { Select } from './Select';
-export { DatePicker } from './DatePicker';
-export { SegmentedControl } from './SegmentedControl';
 export type { ButtonProps, IconButtonProps } from './Button';
-export type { PopoverProps } from './Popover';
-export type { SelectProps } from './Select';
+export { Button, IconButton } from './Button';
 export type { DatePickerProps } from './DatePicker';
+export { DatePicker } from './DatePicker';
+export type { PopoverProps } from './Popover';
+export { Popover } from './Popover';
 export type { SegmentedControlOption, SegmentedControlProps } from './SegmentedControl';
+export { SegmentedControl } from './SegmentedControl';
+export type { SelectProps } from './Select';
+export { Select } from './Select';

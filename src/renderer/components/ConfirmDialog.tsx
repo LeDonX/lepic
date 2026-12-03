@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useEffect } from 'react';
 
-import { Button } from './ui/Button';
 import styles from './ConfirmDialog.module.css';
+import { Button } from './ui/Button';
 
 export interface ConfirmDialogProps {
   title: string;

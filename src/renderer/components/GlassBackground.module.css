@@ -49,6 +49,10 @@
   will-change: transform;
 }
 
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .orb {
+  opacity: 0.55;
+}
+
 /* DR-120：四个柔和色块交叠流动，首尾姿态一致以保持循环连续。 */
 .orb[data-orb='1'] {
   top: -18%;

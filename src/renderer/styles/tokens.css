@@ -5,7 +5,7 @@
   --bg-inset: #eef0f4;
   --border: #e5e7eb;
   --text-primary: #252936;
-  --text-secondary: #9298a6;
+  --text-secondary: #505969;
   --text-disabled: #b8bec8;
   --primary: #b9ddff;
   --on-primary: #14202b;
@@ -16,6 +16,7 @@
   --focus-ring: #3d8fd1;
   --success: #16a34a;
   --warning: #d97706;
+  --favorite-ink: #855000;
   --muted: #9298a6;
   --danger: #e5484d;
 
@@ -56,12 +57,18 @@
   --shadow-gallery: 0 8px 30px rgba(15, 17, 21, 0.08);
   --motion-fast: 150ms;
   --motion-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --motion-reflection: 520ms;
   --control-height-sm: 30px;
   --control-height-md: 34px;
   --control-radius: 12px;
   --control-radius-sm: 9px;
   --glass-surface: rgba(255, 255, 255, 0.62);
-  --glass-surface-strong: rgba(255, 255, 255, 0.0);
+  --glass-surface-strong: rgba(250, 252, 255, 0.91);
+  --glass-panel: rgba(252, 253, 255, 0.38);
+  --gallery-stage: #f1f3f8;
+  --glass-control: linear-gradient(165deg, rgba(255, 255, 255, 0.6), transparent 65%);
+  --glass-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 2px 7px rgba(35, 45, 67, 0.15);
   --glass-border: rgba(255, 255, 255, 0.72);
   --glass-highlight: rgba(255, 255, 255, 0.9);
   --glass-shadow: 0 10px 30px rgba(76, 84, 110, 0.14), 0 2px 8px rgba(76, 84, 110, 0.08);
@@ -103,9 +110,92 @@
   --focus-ring: #4c8dff;
   --success: #3fa96b;
   --warning: #d9a441;
+  --favorite-ink: #f4c572;
   --muted: #6b7c93;
   --danger: #ff6b6b;
+  --gallery-stage: #171a21;
+  --glass-surface: rgba(32, 37, 48, 0.82);
+  --glass-surface-strong: rgba(31, 35, 46, 0.95);
+  --glass-panel: rgba(22, 26, 34, 0.52);
+  --glass-border: rgba(208, 219, 242, 0.25);
+  --glass-control: linear-gradient(165deg, rgba(255, 255, 255, 0.12), transparent 65%);
+  --glass-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 7px rgba(0, 0, 0, 0.3);
 
   --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-gallery: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'] {
+  --bg-surface: rgba(248, 251, 255, 0.88);
+  --bg-inset: rgba(231, 240, 252, 0.78);
+  --border: rgba(113, 145, 188, 0.24);
+  --text-primary: #263d5c;
+  --text-secondary: #4b607d;
+  --text-disabled: #8292a9;
+  --primary: #fcfdff;
+  --on-primary: #355780;
+  --primary-hover: #deecfd;
+  --primary-active: #d2e3f8;
+  --primary-weak: rgba(219, 235, 255, 0.58);
+  --primary-text: #3f6899;
+  --focus-ring: #4e83be;
+  --success: #258261;
+  --warning: #946422;
+  --favorite-ink: #896018;
+  --muted: #73839a;
+  --danger: #c74753;
+  --glass-surface: rgba(239, 246, 255, 0.48);
+  --glass-surface-strong: rgba(247, 251, 255, 0.88);
+  --gallery-stage: #edf4fc;
+  --glass-control: none;
+  --glass-control-shadow: none;
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-highlight: rgba(255, 255, 255, 0.94);
+  --glass-shadow: 0 12px 34px rgba(70, 96, 137, 0.16), 0 2px 8px rgba(70, 96, 137, 0.08);
+  --glass-blur: 20px;
+  --control-focus: 0 0 0 3px rgba(78, 131, 190, 0.24);
+  --sky-control-fill: rgba(249, 252, 255, 0.16);
+  --sky-control-hover: rgba(249, 252, 255, 0.28);
+  --sky-control-selected: rgba(249, 252, 255, 0.52);
+  --sky-control-ink: #f9fbff;
+  --sky-control-text-shadow: 0 1px 2px rgba(37, 58, 94, 0.44);
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'][data-bg-preset='design'] {
+  --bg-gradient: linear-gradient(
+    155deg,
+    rgba(188, 216, 253, 0.38) 0%,
+    rgba(219, 229, 252, 0.34) 54%,
+    rgba(247, 218, 230, 0.36) 100%
+  );
+  --bg-orb-1: rgba(139, 182, 243, 0.34);
+  --bg-orb-2: rgba(126, 170, 237, 0.32);
+  --bg-orb-3: rgba(224, 176, 217, 0.3);
+  --bg-orb-4: rgba(255, 220, 202, 0.28);
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'][data-bg-preset='neutral'] {
+  --bg-gradient: linear-gradient(
+    135deg,
+    rgba(237, 243, 250, 0.36),
+    rgba(224, 232, 242, 0.34)
+  );
+  --bg-orb-1: rgba(158, 182, 211, 0.24);
+  --bg-orb-2: rgba(149, 181, 220, 0.24);
+  --bg-orb-3: rgba(194, 182, 209, 0.18);
+  --bg-orb-4: rgba(213, 205, 192, 0.2);
+}
+
+:root[data-motion='reduced'] {
+  --motion-fast: 0ms;
+  --motion-base: 0ms;
+  --motion-reflection: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-reflection: 0ms;
+  }
 }

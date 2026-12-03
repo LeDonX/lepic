@@ -27,41 +27,41 @@ let systemUsesDark = false;
 const DWMWA_BORDER_COLOR = 34;
 const DWMWA_COLOR_NONE = 0xfffffffe;
 
-type DwmSetWindowAttribute = (
-  hwnd: number,
-  attribute: number,
-  value: Uint32Array,
-  size: number
-) => number;
-
-/** undefined：尚未尝试加载；null：加载失败（保持系统边框） */
-let dwmSetWindowAttribute: DwmSetWindowAttribute | null | undefined;
-
-function getDwmSetWindowAttribute(): DwmSetWindowAttribute | null {
-  if (dwmSetWindowAttribute !== undefined) return dwmSetWindowAttribute;
+function loadDwmApi() {
+  if (process.platform !== 'win32') return null;
   try {
-    const dwmapi = koffi.load('dwmapi.dll');
-    dwmSetWindowAttribute = dwmapi.func(
-      'int __stdcall DwmSetWindowAttribute(intptr_t hwnd, int attr, void *value, int size)'
-    ) as DwmSetWindowAttribute;
+    const library = koffi.load('dwmapi.dll');
+    return {
+      setAttribute: library.func(
+        'int __stdcall DwmSetWindowAttribute(intptr_t hwnd, int attr, void *value, int size)'
+      ),
+      extendFrame: library.func(
+        'int __stdcall DwmExtendFrameIntoClientArea(intptr_t hwnd, void *margins)'
+      )
+    };
   } catch {
-    dwmSetWindowAttribute = null;
+    return null;
   }
-  return dwmSetWindowAttribute;
 }
 
-function removeNativeWindowBorder(window: BrowserWindow): void {
-  if (process.platform !== 'win32') return;
-  const setAttribute = getDwmSetWindowAttribute();
-  if (!setAttribute) return;
-  try {
-    const handle = window.getNativeWindowHandle();
-    // HWND 是 32 位句柄扩展出的 64 位值，高位为 0，转 Number 安全
-    const hwnd = handle.length >= 8 ? Number(handle.readBigUInt64LE(0)) : handle.readUInt32LE(0);
-    setAttribute(hwnd, DWMWA_BORDER_COLOR, new Uint32Array([DWMWA_COLOR_NONE]), 4);
-  } catch {
-    // 无法调用时保持系统默认边框
-  }
+const dwm = loadDwmApi();
+const acrylicMargins = new Int32Array([-1, -1, -1, -1]);
+const ACRYLIC_REFRESH_DELAY_MS = 250;
+
+function getWindowHandle(window: BrowserWindow): number | bigint {
+  const handle = window.getNativeWindowHandle();
+  return handle.length >= 8 ? handle.readBigUInt64LE(0) : handle.readUInt32LE(0);
+}
+
+function publishWindowState(window: BrowserWindow): void {
+  if (window.isDestroyed() || window.webContents.isDestroyed()) return;
+  const state: WindowState = {
+    maximized: window.isMaximized(),
+    focused: window.isFocused(),
+    fullscreen: window.isFullScreen(),
+    systemDark: systemUsesDark
+  };
+  window.webContents.send(IPC_CHANNELS.windowState, state);
 }
 
 function createMainWindow(): void {
@@ -89,26 +89,36 @@ function createMainWindow(): void {
   });
 
   mainWindow = window;
-  removeNativeWindowBorder(window);
+  dwm?.setAttribute(
+    getWindowHandle(window),
+    DWMWA_BORDER_COLOR,
+    new Uint32Array([DWMWA_COLOR_NONE]),
+    4
+  );
 
   // 10 §4.3：状态变化推给渲染层；页面加载完成时补推一次，避免渲染层晚订阅拿不到初始值
-  const pushWindowState = (): void => {
-    if (window.isDestroyed() || window.webContents.isDestroyed()) return;
-    const state: WindowState = {
-      maximized: window.isMaximized(),
-      focused: window.isFocused(),
-      fullscreen: window.isFullScreen(),
-      systemDark: systemUsesDark
-    };
-    window.webContents.send(IPC_CHANNELS.windowState, state);
+  const pushWindowState = (): void => publishWindowState(window);
+  let acrylicRefresh: NodeJS.Timeout | undefined;
+  const extendFrame = (): void => {
+    if (!window.isDestroyed()) dwm?.extendFrame(getWindowHandle(window), acrylicMargins);
   };
-  // 10 §4.3：这些事件都会改变自绘按钮的形态或可用性
-  window.on('maximize', pushWindowState);
-  window.on('unmaximize', pushWindowState);
+  const updateFrame = (): void => {
+    if (dwm) {
+      setImmediate(extendFrame);
+      clearTimeout(acrylicRefresh);
+      // Chromium can reset DWM frame margins again during the native animation.
+      acrylicRefresh = setTimeout(extendFrame, ACRYLIC_REFRESH_DELAY_MS);
+    }
+    pushWindowState();
+  };
+  window.on('show', updateFrame);
+  window.on('maximize', updateFrame);
+  window.on('unmaximize', updateFrame);
+  window.on('restore', updateFrame);
   window.on('focus', pushWindowState);
   window.on('blur', pushWindowState);
-  window.on('enter-full-screen', pushWindowState);
-  window.on('leave-full-screen', pushWindowState);
+  window.on('enter-full-screen', updateFrame);
+  window.on('leave-full-screen', updateFrame);
   window.webContents.on('did-finish-load', pushWindowState);
 
   window.once('ready-to-show', () => {
@@ -116,6 +126,7 @@ function createMainWindow(): void {
   });
 
   window.on('closed', () => {
+    clearTimeout(acrylicRefresh);
     if (mainWindow !== window) return;
     mainWindow = null;
     // DR-060：konachan 的隐藏 CF 窗口一直存在，`window-all-closed` 不会触发，

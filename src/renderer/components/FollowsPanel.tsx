@@ -15,9 +15,9 @@ import {
 import type { FormEvent, ReactElement, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import styles from './FollowsPanel.module.css';
 import { Button } from './ui/Button';
 import { SegmentedControl } from './ui/SegmentedControl';
-import styles from './FollowsPanel.module.css';
 
 type FollowView = 'timeline' | 'tags';
 type PendingAction = 'add' | 'refresh' | null;
@@ -97,7 +97,11 @@ export function FollowsPanel({
   const [error, setError] = useState<AppError | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [viewer, setViewer] = useState<{ posts: Post[]; index: number } | null>(null);
+  const [viewer, setViewer] = useState<{
+    posts: Post[];
+    index: number;
+    source: HTMLButtonElement;
+  } | null>(null);
 
   const favoriteRef = useRef<ReadonlySet<number>>(new Set());
   const requestSeq = useRef(0);
@@ -186,10 +190,10 @@ export function FollowsPanel({
   }, []);
 
   const openPost = useCallback(
-    (posts: Post[], index: number): void => {
+    (posts: Post[], index: number, source: HTMLButtonElement): void => {
       const post = posts[index];
       if (post === undefined) return;
-      setViewer({ posts, index });
+      setViewer({ posts, index, source });
       // 打开哪条清哪条；作品可能同时命中多个关注，store 会按 site + postId 一并清除
       void (async () => {
         try {
@@ -321,7 +325,7 @@ export function FollowsPanel({
               favorited={favoriteIds.has(entry.post.id)}
               unread={entry.unread}
               onToggleFavorite={toggleFavorite}
-              onOpen={() => openPost(posts, index)}
+              onOpen={(_, source) => openPost(posts, index, source)}
             />
           ))}
         </div>
@@ -343,7 +347,7 @@ export function FollowsPanel({
             favorited={favoriteIds.has(entry.post.id)}
             unread={entry.unread}
             onToggleFavorite={toggleFavorite}
-            onOpen={() => openPost(posts, index)}
+            onOpen={(_, source) => openPost(posts, index, source)}
           />
         ))}
         {overflow ? (
@@ -424,9 +428,15 @@ export function FollowsPanel({
                     </Button>
                   ) : null}
                 </header>
-                {renderEntries(dayGroup.entries, dayExpanded, () => {
-                  setExpanded({ kind: 'day', day: dayGroup.day });
-                }, '查看全部', posts)}
+                {renderEntries(
+                  dayGroup.entries,
+                  dayExpanded,
+                  () => {
+                    setExpanded({ kind: 'day', day: dayGroup.day });
+                  },
+                  '查看全部',
+                  posts
+                )}
               </section>
             );
           })}
@@ -486,9 +496,15 @@ export function FollowsPanel({
                 ) : null}
               </header>
               {posts.length > 0 ? (
-                renderEntries(group.entries, tagExpanded, () => {
-                  setExpanded({ kind: 'tag', tag });
-                }, '查看更多', posts)
+                renderEntries(
+                  group.entries,
+                  tagExpanded,
+                  () => {
+                    setExpanded({ kind: 'tag', tag });
+                  },
+                  '查看更多',
+                  posts
+                )
               ) : (
                 <p className={styles.sectionEmpty}>暂无作品，点上方「刷新」重试</p>
               )}
@@ -526,7 +542,13 @@ export function FollowsPanel({
               setNewTag(event.target.value);
             }}
           />
-          <Button size="sm" variant="primary" type="submit" className={styles.primaryButton} disabled={pending !== null}>
+          <Button
+            size="sm"
+            variant="primary"
+            type="submit"
+            className={styles.primaryButton}
+            disabled={pending !== null}
+          >
             {pending === 'add' ? '添加中…' : '添加关注'}
           </Button>
         </form>
@@ -559,6 +581,7 @@ export function FollowsPanel({
 
       {viewer !== null && viewerPost !== undefined ? (
         <DetailOverlay
+          source={viewer.source}
           posts={viewer.posts}
           index={viewer.index}
           favorited={favoriteIds.has(viewerPost.id)}

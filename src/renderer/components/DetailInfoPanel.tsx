@@ -4,10 +4,11 @@ import { formatFileSize } from '@shared/viewer';
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, IconButton } from './ui/Button';
 import styles from './DetailOverlay.module.css';
 import { ProgressBar } from './ProgressBar';
 import { TagList } from './TagList';
+import { Button, IconButton } from './ui/Button';
+import { Icon } from './ui/Icon';
 
 const RATING_LABELS: Record<Post['rating'], string> = {
   safe: '安全',
@@ -18,6 +19,7 @@ const RATING_LABELS: Record<Post['rating'], string> = {
 type PanelMenu = 'variants' | 'details';
 
 export interface DetailInfoPanelProps {
+  expanded: boolean;
   post: Post;
   /** 02 §5.3 / T-21：收藏状态与切换，与已看独立 */
   favorited: boolean;
@@ -47,6 +49,7 @@ export interface DetailInfoPanelProps {
  * 收藏、打开文件夹与下载固定在右下角。
  */
 export function DetailInfoPanel({
+  expanded,
   post,
   favorited,
   onToggleFavorite,
@@ -66,8 +69,10 @@ export function DetailInfoPanel({
   const hasVariants = hasJpegVariant(post);
   /** 菜单记录所属图片 id，切换图片后自动收起，避免显示上一张的选项 */
   const [menu, setMenu] = useState<{ postId: number; kind: PanelMenu } | null>(null);
-  const variantsOpen = menu !== null && menu.postId === post.id && menu.kind === 'variants';
-  const detailsOpen = menu !== null && menu.postId === post.id && menu.kind === 'details';
+  const variantsOpen =
+    expanded && menu !== null && menu.postId === post.id && menu.kind === 'variants';
+  const detailsOpen =
+    expanded && menu !== null && menu.postId === post.id && menu.kind === 'details';
   const menuActive = variantsOpen || detailsOpen;
   const asideRef = useRef<HTMLElement | null>(null);
 
@@ -106,7 +111,12 @@ export function DetailInfoPanel({
   };
 
   return (
-    <aside className={styles.infoPanel} aria-label="图片信息" ref={asideRef}>
+    <aside
+      className={`${styles.infoSlot} ${styles.infoPanel}`}
+      hidden={!expanded}
+      aria-label="图片信息"
+      ref={asideRef}
+    >
       <div className={styles.panelMain}>
         <div className={styles.summaryRow}>
           <span className={styles.summaryValue}>
@@ -126,9 +136,7 @@ export function DetailInfoPanel({
               onClick={() => toggleMenu('details')}
             >
               更多信息
-              <span aria-hidden="true" className={styles.menuCaret}>
-                ▾
-              </span>
+              <Icon name="down" />
             </Button>
             {detailsOpen ? (
               <dl className={styles.detailsMenu}>
@@ -210,7 +218,7 @@ export function DetailInfoPanel({
           title={favorited ? '取消收藏' : '收藏'}
           onClick={() => onToggleFavorite(post)}
         >
-          <span aria-hidden="true">{favorited ? '★' : '☆'}</span>
+          <Icon name="star" filled={favorited} />
         </IconButton>
 
         {downloaded ? (
@@ -222,14 +230,7 @@ export function DetailInfoPanel({
             title="打开所在文件夹"
             onClick={() => onReveal(post)}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path
-                d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="folder" />
           </IconButton>
         ) : null}
 
@@ -245,9 +246,7 @@ export function DetailInfoPanel({
               onClick={() => toggleMenu('variants')}
             >
               {downloaded ? '重新下载' : '下载'}
-              <span aria-hidden="true" className={styles.menuCaret}>
-                ▾
-              </span>
+              <Icon name="down" />
             </Button>
             {variantsOpen ? (
               <div className={styles.downloadVariantMenu} role="menu">
@@ -285,6 +284,7 @@ export function DetailInfoPanel({
               else onDownload(post);
             }}
           >
+            <Icon name="download" />
             {downloaded ? '重新下载' : '下载'}
           </Button>
         )}

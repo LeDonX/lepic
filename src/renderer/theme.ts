@@ -7,6 +7,7 @@ import type { AppearanceConfig } from '@shared/theme';
 export function applyAppearanceToDocument(appearance: AppearanceConfig): void {
   const root = document.documentElement;
   root.dataset['theme'] = appearance.theme;
+  root.dataset['visualStyle'] = appearance.visualStyle;
   root.dataset['bgPreset'] = appearance.background;
   root.dataset['motion'] = appearance.motion;
 }

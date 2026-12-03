@@ -28,7 +28,7 @@ export interface PostGridProps {
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 右键卡片菜单（DR-046），坐标透传给页面 */
   onContextMenu?(x: number, y: number): void;
-  onOpen(post: Post): void;
+  onOpen(post: Post, source: HTMLButtonElement): void;
 }
 
 /**
@@ -132,11 +132,7 @@ export function PostGrid({
         })}
       </div>
       {/* DR-090：固定高度加载槽常驻占位，加载文案只切换内容，避免触底时滚动区域高度变化导致列表抖动 */}
-      <div
-        className="post-grid__loading"
-        data-loading={loading ? 'true' : 'false'}
-        role="status"
-      >
+      <div className="post-grid__loading" data-loading={loading ? 'true' : 'false'} role="status">
         {loading ? '正在加载更多…' : ''}
       </div>
     </div>

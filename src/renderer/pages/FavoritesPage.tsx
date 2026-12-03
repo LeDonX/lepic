@@ -3,8 +3,8 @@ import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { FollowsPanel } from '@renderer/components/FollowsPanel';
 import { PostGrid } from '@renderer/components/PostGrid';
-import { Select } from '@renderer/components/ui/Select';
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl';
+import { Select } from '@renderer/components/ui/Select';
 import { ALL_SITE_IDS, type AnySiteId, isSiteId } from '@shared/constants';
 import type { AppError } from '@shared/errors';
 import type { FavoriteSort } from '@shared/favorites';
@@ -63,6 +63,7 @@ export function FavoritesPage(): ReactElement {
   const [viewedIds, setViewedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [favoriteIds, setFavoriteIds] = useState<ReadonlySet<number>>(() => new Set());
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerSource, setViewerSource] = useState<HTMLButtonElement>();
 
   const requestSeq = useRef(0);
   const favoriteRef = useRef<ReadonlySet<number>>(new Set());
@@ -246,7 +247,10 @@ export function FavoritesPage(): ReactElement {
                   <>
                     关注动态
                     {isSiteId(site) && followUnread > 0 ? (
-                      <span className="favorites-page__badge" aria-label={`未读 ${followUnread} 条`}>
+                      <span
+                        className="favorites-page__badge"
+                        aria-label={`未读 ${followUnread} 条`}
+                      >
                         {followUnread}
                       </span>
                     ) : null}
@@ -334,9 +338,12 @@ export function FavoritesPage(): ReactElement {
             loading={false}
             onNearEnd={() => undefined}
             onToggleFavorite={toggleFavorite}
-            onOpen={(post) => {
+            onOpen={(post, source) => {
               const target = posts.findIndex((item) => item.id === post.id);
-              if (target >= 0) setViewerIndex(target);
+              if (target >= 0) {
+                setViewerSource(source);
+                setViewerIndex(target);
+              }
             }}
           />
         ) : (
@@ -351,6 +358,7 @@ export function FavoritesPage(): ReactElement {
 
       {viewerIndex !== null && posts[viewerIndex] !== undefined ? (
         <DetailOverlay
+          source={viewerSource}
           posts={posts}
           index={viewerIndex}
           favorited={favoriteIds.has(posts[viewerIndex].id)}

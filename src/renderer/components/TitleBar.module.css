@@ -52,3 +52,32 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
+  margin-right: 0;
+  padding-right: 8px;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .windowControls {
+  gap: 6px;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .windowButton {
+  width: 36px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--sky-control-fill);
+  color: var(--sky-control-ink);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .windowButton svg {
+  filter: drop-shadow(var(--sky-control-text-shadow));
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .windowButton:hover {
+  background: var(--sky-control-hover);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .closeButton:hover {
+  background: #c42b1c;
+}

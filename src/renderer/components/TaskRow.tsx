@@ -10,9 +10,9 @@ import {
 import { SITE_LABELS } from '@shared/sites';
 import type { ReactElement } from 'react';
 
-import { Button } from './ui/Button';
 import { ProgressBar } from './ProgressBar';
 import styles from './TaskRow.module.css';
+import { Button } from './ui/Button';
 
 export interface TaskRowProps {
   task: DownloadTask;

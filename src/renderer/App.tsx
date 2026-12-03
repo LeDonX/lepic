@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { PageCard } from './components/PageCard';
 import { IconButton } from './components/ui/Button';
+import { Icon } from './components/ui/Icon';
 import { type PageId } from './navigation';
 import { DailyPage } from './pages/DailyPage';
 import { DownloadsPage } from './pages/DownloadsPage';
@@ -123,7 +124,7 @@ export function App(): ReactElement {
             setProxyAlert(null);
           }}
         >
-          ×
+          <Icon name="close" />
         </IconButton>
       </div>
     );

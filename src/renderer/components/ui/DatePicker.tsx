@@ -1,7 +1,16 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 
-import { Popover } from './Popover';
 import styles from './DatePicker.module.css';
+import { Icon } from './Icon';
+import { Popover } from './Popover';
 
 export interface DatePickerProps {
   value: string;
@@ -38,7 +47,15 @@ const moveMonth = (date: Date, delta: number): Date => {
   return next;
 };
 
-export function DatePicker({ value, onValueChange, min, max, disabled = false, className, 'aria-label': label }: DatePickerProps): ReactElement {
+export function DatePicker({
+  value,
+  onValueChange,
+  min,
+  max,
+  disabled = false,
+  className,
+  'aria-label': label
+}: DatePickerProps): ReactElement {
   const id = useId();
   const anchorRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -49,7 +66,8 @@ export function DatePicker({ value, onValueChange, min, max, disabled = false, c
   const minValue = min ?? '0001-01-01';
   const maxValue = max ?? '9999-12-31';
   const today = formatDate(new Date());
-  const clamp = (key: string): string => key < minValue ? minValue : key > maxValue ? maxValue : key;
+  const clamp = (key: string): string =>
+    key < minValue ? minValue : key > maxValue ? maxValue : key;
   const days = useMemo(() => {
     const first = startOfMonth(visibleMonth);
     const offset = (first.getDay() + 6) % 7;
@@ -66,7 +84,9 @@ export function DatePicker({ value, onValueChange, min, max, disabled = false, c
 
   useLayoutEffect(() => {
     if (!open || disabled || !focusRequested.current) return;
-    panelRef.current?.querySelector<HTMLButtonElement>(`[data-date="${activeDate}"]`)?.focus({ preventScroll: true });
+    panelRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-date="${activeDate}"]`)
+      ?.focus({ preventScroll: true });
     focusRequested.current = false;
   }, [activeDate, disabled, open, visibleMonth]);
 
@@ -102,18 +122,31 @@ export function DatePicker({ value, onValueChange, min, max, disabled = false, c
   const onDayKeyDown = (event: KeyboardEvent<HTMLButtonElement>, date: Date): void => {
     const next = new Date(date);
     switch (event.key) {
-      case 'ArrowLeft': next.setDate(next.getDate() - 1); break;
-      case 'ArrowRight': next.setDate(next.getDate() + 1); break;
-      case 'ArrowUp': next.setDate(next.getDate() - 7); break;
-      case 'ArrowDown': next.setDate(next.getDate() + 7); break;
-      case 'Home': next.setDate(next.getDate() - (next.getDay() + 6) % 7); break;
-      case 'End': next.setDate(next.getDate() + 6 - (next.getDay() + 6) % 7); break;
+      case 'ArrowLeft':
+        next.setDate(next.getDate() - 1);
+        break;
+      case 'ArrowRight':
+        next.setDate(next.getDate() + 1);
+        break;
+      case 'ArrowUp':
+        next.setDate(next.getDate() - 7);
+        break;
+      case 'ArrowDown':
+        next.setDate(next.getDate() + 7);
+        break;
+      case 'Home':
+        next.setDate(next.getDate() - ((next.getDay() + 6) % 7));
+        break;
+      case 'End':
+        next.setDate(next.getDate() + 6 - ((next.getDay() + 6) % 7));
+        break;
       case 'PageUp':
       case 'PageDown':
         event.preventDefault();
         focusDate(moveMonth(date, event.key === 'PageUp' ? -1 : 1));
         return;
-      default: return;
+      default:
+        return;
     }
     event.preventDefault();
     focusDate(next);
@@ -130,24 +163,72 @@ export function DatePicker({ value, onValueChange, min, max, disabled = false, c
         aria-controls={open && !disabled ? id : undefined}
         aria-expanded={open && !disabled}
         disabled={disabled}
-        onClick={() => open ? setOpen(false) : showCalendar()}
+        onClick={() => (open ? setOpen(false) : showCalendar())}
       >
         <span className={styles.value}>{value}</span>
-        <svg className={styles.calendarIcon} width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <rect x="3" y="4.5" width="14" height="13" rx="3" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M6.5 2.5v4m7-4v4M3 9h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <svg
+          className={styles.calendarIcon}
+          width="14"
+          height="14"
+          viewBox="0 0 20 20"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect
+            x="3"
+            y="4.5"
+            width="14"
+            height="13"
+            rx="3"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M6.5 2.5v4m7-4v4M3 9h14"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
         </svg>
       </button>
-      <Popover id={id} open={open && !disabled} onClose={() => setOpen(false)} anchorRef={anchorRef} role="dialog" aria-label={label} initialFocus={false}>
+      <Popover
+        id={id}
+        open={open && !disabled}
+        onClose={() => setOpen(false)}
+        anchorRef={anchorRef}
+        role="dialog"
+        aria-label={label}
+        initialFocus={false}
+      >
         <section ref={panelRef} className={styles.panel}>
           <header className={styles.header}>
-            <button type="button" className={styles.nav} aria-label="上个月" disabled={!canShift(-1)} onClick={() => shiftMonth(-1)}>‹</button>
+            <button
+              type="button"
+              className={styles.nav}
+              aria-label="上个月"
+              disabled={!canShift(-1)}
+              onClick={() => shiftMonth(-1)}
+            >
+              <Icon name="left" />
+            </button>
             <strong aria-live="polite">{monthLabel.format(visibleMonth)}</strong>
-            <button type="button" className={styles.nav} aria-label="下个月" disabled={!canShift(1)} onClick={() => shiftMonth(1)}>›</button>
+            <button
+              type="button"
+              className={styles.nav}
+              aria-label="下个月"
+              disabled={!canShift(1)}
+              onClick={() => shiftMonth(1)}
+            >
+              <Icon name="right" />
+            </button>
           </header>
           <div role="grid" aria-label={monthLabel.format(visibleMonth)}>
             <div className={styles.week} role="row">
-              {weekdayLabels.map((weekday) => <span key={weekday} className={styles.weekday} role="columnheader">{weekday}</span>)}
+              {weekdayLabels.map((weekday) => (
+                <span key={weekday} className={styles.weekday} role="columnheader">
+                  {weekday}
+                </span>
+              ))}
             </div>
             {Array.from({ length: days.length / 7 }, (_, week) => (
               <div key={week} className={styles.week} role="row">
@@ -162,12 +243,20 @@ export function DatePicker({ value, onValueChange, min, max, disabled = false, c
                         tabIndex={key === activeDate ? 0 : -1}
                         aria-label={`${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`}
                         aria-current={key === today ? 'date' : undefined}
-                        className={[styles.day, key === value ? styles.selected : '', key === today ? styles.today : ''].filter(Boolean).join(' ')}
+                        className={[
+                          styles.day,
+                          key === value ? styles.selected : '',
+                          key === today ? styles.today : ''
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
                         disabled={key < minValue || key > maxValue}
                         onFocus={() => setActiveDate(key)}
                         onKeyDown={(event) => onDayKeyDown(event, date)}
                         onClick={() => selectDate(date)}
-                      >{date.getDate()}</button>
+                      >
+                        {date.getDate()}
+                      </button>
                     </div>
                   );
                 })}

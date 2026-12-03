@@ -85,11 +85,11 @@ export function SearchPage(): ReactElement {
   const [error, setError] = useState<AppError | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [r18Filtered, setR18Filtered] = useState(false);
   // DR-056：本次查询因黑名单追加的 -tag 数量，0 时不展示提示
   const [blacklistFiltered, setBlacklistFiltered] = useState(0);
   // 查看器索引为 null 时表示关闭；索引基于当前 posts 数组
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerSource, setViewerSource] = useState<HTMLButtonElement>();
   // 已看集合：加载新页时从 post_views 批量恢复，点击时乐观加入（02 §6）
   const [viewedIds, setViewedIds] = useState<ReadonlySet<number>>(() => new Set());
   const [viewError, setViewError] = useState<string | null>(null);
@@ -459,7 +459,6 @@ export function SearchPage(): ReactElement {
       setLoadedPage(0);
       setHasMore(true);
       setHasSearched(true);
-      setR18Filtered(false);
       setBlacklistFiltered(0);
       setViewerIndex(null);
       setViewError(null);
@@ -499,7 +498,6 @@ export function SearchPage(): ReactElement {
       setPosts(pagePosts);
       setLoadedPage(1);
       setHasMore(homePagingAllowed(targetSite, mode) && pagePosts.length > 0);
-      setR18Filtered(payload.result.data.r18Filtered === true);
       setBlacklistFiltered(payload.result.data.blacklistFiltered ?? 0);
       // DR-085：首页（24 小时热门）不写入搜索历史
       if (mode === 'search' && searchQuery.trim() !== '') recordHistory(searchQuery);
@@ -617,9 +615,10 @@ export function SearchPage(): ReactElement {
     void loadMore();
   };
 
-  const handleOpenPost = (post: Post): void => {
+  const handleOpenPost = (post: Post, source: HTMLButtonElement): void => {
     const target = posts.findIndex((item) => item.site === post.site && item.id === post.id);
     if (target < 0) return;
+    setViewerSource(source);
     setViewerIndex(target);
     markViewed(post);
   };
@@ -640,8 +639,6 @@ export function SearchPage(): ReactElement {
     void runSearch(trimmed, site);
   };
 
-  // T-53：能力表驱动的密钥门禁；未配置的站点统一置灰并提示
-  const keyDisabledSites = SEARCH_SITE_TABS.filter((id) => !siteKeyReady(providers, id));
   // T-40 / DR-096：无榜单能力的站点（wallhaven）四项常显但禁用
   const rankingsEnabled = siteSupports(site, 'rankings');
   const showEmptyResult = hasSearched && !loading && error === null && posts.length === 0;
@@ -654,9 +651,7 @@ export function SearchPage(): ReactElement {
     : SITE_LABELS[site];
   // 无提示时不渲染空容器，避免多出一段网格间距
   const hasHints =
-    r18Filtered ||
     blacklistFiltered > 0 ||
-    keyDisabledSites.length > 0 ||
     viewError !== null ||
     favoriteError !== null ||
     historyError !== null;
@@ -691,15 +686,9 @@ export function SearchPage(): ReactElement {
 
       {hasHints ? (
         <div className={styles.hints}>
-          {r18Filtered ? <p className="search-page__r18-hint">已过滤 R18（设置中可开启）</p> : null}
           {blacklistFiltered > 0 ? (
             <p className="search-page__filter-hint" role="status">
               已按标签黑名单排除 {blacklistFiltered} 个标签
-            </p>
-          ) : null}
-          {keyDisabledSites.length > 0 ? (
-            <p className="search-page__filter-hint">
-              {`${keyDisabledSites.map((id) => SITE_LABELS[id]).join(' / ')} 需要 API key，未配置前不可选（设置 → 图库服务）`}
             </p>
           ) : null}
           {viewError !== null ? (
@@ -830,6 +819,7 @@ export function SearchPage(): ReactElement {
 
       {viewerIndex !== null && posts[viewerIndex] !== undefined ? (
         <DetailOverlay
+          source={viewerSource}
           posts={posts}
           index={viewerIndex}
           favorited={favoriteIds.has(posts[viewerIndex].id)}

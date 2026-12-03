@@ -37,6 +37,36 @@
 .day.selected { background: var(--primary, #b9ddff); color: var(--on-primary, #14202b); font-weight: 600; }
 .day.today:not(.selected) { box-shadow: inset 0 0 0 1px var(--primary-text, #2a6f9f); }
 
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .trigger {
+  padding-inline: var(--space-3);
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--sky-control-fill);
+  color: var(--toolbar-control-ink, var(--text-primary));
+  text-shadow: var(--toolbar-control-text-shadow, none);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .trigger:hover:not(:disabled) {
+  background: var(--sky-control-hover);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .trigger:disabled {
+  opacity: 0.64;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .trigger:focus-visible {
+  outline: 2px solid var(--toolbar-control-focus, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .calendarIcon {
+  color: currentColor;
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .trigger { background: #f8faff; }
 }

@@ -1,6 +1,15 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 
 import styles from './Controls.module.css';
+import { Icon } from './Icon';
 import { Popover } from './Popover';
 
 export interface SelectProps {
@@ -88,9 +97,10 @@ export function Select({
     anchorRef.current?.focus({ preventScroll: true });
   };
   const move = (direction: 1 | -1) => {
-    const index = nextEnabled(activeIndex < 0
-      ? (direction === 1 ? 0 : options.length - 1)
-      : activeIndex + direction, direction);
+    const index = nextEnabled(
+      activeIndex < 0 ? (direction === 1 ? 0 : options.length - 1) : activeIndex + direction,
+      direction
+    );
     if (index >= 0) setActive(index);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -136,7 +146,8 @@ export function Select({
     for (let offset = query.length > 1 ? 0 : 1; offset <= options.length; offset += 1) {
       const index = (Math.max(start, 0) + offset) % options.length;
       const option = options[index];
-      if (!option || option.disabled || !option.label.toLocaleLowerCase().startsWith(query)) continue;
+      if (!option || option.disabled || !option.label.toLocaleLowerCase().startsWith(query))
+        continue;
       if (expanded) setActive(index);
       else choose(index);
       break;
@@ -155,16 +166,23 @@ export function Select({
         aria-haspopup="listbox"
         aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined}
-        aria-activedescendant={expanded && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
+        aria-activedescendant={
+          expanded && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined
+        }
         aria-required={required || undefined}
         disabled={disabled}
         title={title}
         className={[styles.select, className].filter(Boolean).join(' ')}
-        onClick={() => { if (expanded) close(); else show(); }}
+        onClick={() => {
+          if (expanded) close();
+          else show();
+        }}
         onKeyDown={onKeyDown}
       >
         <span className={styles.selectLabel}>{selected?.label ?? ''}</span>
-        <span className={styles.chevron} aria-hidden="true">▾</span>
+        <span className={styles.chevron}>
+          <Icon name="down" />
+        </span>
       </button>
       {(name !== undefined || required) && (
         <input
@@ -199,7 +217,9 @@ export function Select({
           <div
             key={option.value}
             id={`${listId}-${index}`}
-            ref={(element) => { optionRefs.current[index] = element; }}
+            ref={(element) => {
+              optionRefs.current[index] = element;
+            }}
             role="option"
             aria-selected={option.value === value}
             aria-disabled={option.disabled || undefined}
@@ -208,11 +228,15 @@ export function Select({
             data-active={index === activeIndex}
             data-disabled={option.disabled || undefined}
             onPointerDown={(event) => event.preventDefault()}
-            onPointerMove={() => { if (!option.disabled) setActive(index); }}
+            onPointerMove={() => {
+              if (!option.disabled) setActive(index);
+            }}
             onClick={() => choose(index)}
           >
             <span>{option.label}</span>
-            {option.description && <small id={`${listId}-${index}-description`}>{option.description}</small>}
+            {option.description && (
+              <small id={`${listId}-${index}-description`}>{option.description}</small>
+            )}
           </div>
         ))}
       </Popover>

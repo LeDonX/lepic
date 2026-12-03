@@ -333,9 +333,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.windowToggleMaximize, (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (window === null) return { ok: false, error: createAppError('CONFIG', '窗口不可用') };
-    if (window.isMaximized()) window.unmaximize();
+    if (window.isFullScreen()) window.setFullScreen(false);
+    else if (window.isMaximized()) window.unmaximize();
     else window.maximize();
-    return { ok: true, data: window.isMaximized() };
+    return { ok: true, data: window.isMaximized() || window.isFullScreen() };
   });
   ipcMain.handle(IPC_CHANNELS.windowClose, (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);

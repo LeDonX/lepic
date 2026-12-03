@@ -11,9 +11,9 @@ import { SITE_LABELS } from '@shared/sites';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
+import styles from './DiagnosticsPanel.module.css';
 import { Button } from './ui/Button';
 import { SegmentedControl } from './ui/SegmentedControl';
-import styles from './DiagnosticsPanel.module.css';
 
 /** 剪贴板 API 在部分渲染环境不可用，退回隐藏 textarea + execCommand */
 async function copyToClipboard(text: string): Promise<boolean> {

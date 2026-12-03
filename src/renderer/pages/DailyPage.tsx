@@ -37,6 +37,7 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
   const [actionError, setActionError] = useState<string | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<ReadonlySet<number>>(() => new Set());
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerSource, setViewerSource] = useState<HTMLButtonElement>();
 
   const loadedRef = useRef(false);
   const requestSeq = useRef(0);
@@ -140,7 +141,8 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
                     type="button"
                     className={styles.cardOpen}
                     aria-label={`查看 ${date} 的每日壁纸`}
-                    onClick={() => {
+                    onClick={(event) => {
+                      setViewerSource(event.currentTarget);
                       setViewerIndex(posts.indexOf(post));
                     }}
                   >
@@ -171,6 +173,7 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
 
       {current === undefined ? null : (
         <DetailOverlay
+          source={viewerSource}
           posts={posts}
           index={viewerIndex ?? 0}
           favorited={favoriteIds.has(current.id)}

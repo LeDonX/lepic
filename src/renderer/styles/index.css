@@ -77,12 +77,6 @@ textarea {
   font-size: var(--text-sm);
 }
 
-.search-page__r18-hint {
-  margin: var(--space-1) 0 0;
-  color: var(--warning);
-  font-size: var(--text-xs);
-}
-
 /* 02 §6.3：隐藏已看的过滤计数与连续补页跳过提示 */
 .search-page__filter-hint {
   margin: var(--space-1) 0 0;
@@ -176,6 +170,54 @@ textarea {
 
 .search-bar__input:focus {
   border-color: var(--primary);
+}
+
+.search-bar__icon {
+  display: none;
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'] .search-bar__input {
+  height: var(--control-height-md);
+  padding-inline-start: 34px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--sky-control-fill);
+  color: var(--toolbar-control-ink);
+  text-shadow: var(--toolbar-control-text-shadow);
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'] .search-bar__input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'] .search-bar__input:focus {
+  background: var(--sky-control-hover);
+  outline: 2px solid var(--toolbar-control-focus);
+  outline-offset: 2px;
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'] .search-bar__icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 10px;
+  display: flex;
+  align-items: center;
+  color: var(--toolbar-control-ink);
+  filter: drop-shadow(var(--toolbar-control-text-shadow));
+  pointer-events: none;
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass'] .search-bar__action {
+  flex: none;
+  background: var(--sky-control-fill);
+  color: var(--toolbar-control-ink);
+  text-shadow: var(--toolbar-control-text-shadow);
+}
+
+:root[data-theme='light'][data-visual-style='sky-glass']
+  .search-bar__action:hover:not(:disabled) {
+  background: var(--sky-control-hover);
 }
 
 /* 标签联想下拉（T-44 / DR-100：圆角、浮层阴影与 hover 高亮统一到新设计） */
@@ -388,8 +430,13 @@ textarea {
 .masonry-grid {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-color: rgba(55, 62, 82, 0.36) transparent;
+  scrollbar-width: thin;
+  padding-top: 3px;
   padding-right: var(--space-1);
 }
 
@@ -436,9 +483,12 @@ textarea {
   height: 280px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background-color: var(--bg-surface);
   box-shadow: var(--shadow-card);
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 
 .post-card:hover {
@@ -477,7 +527,8 @@ textarea {
 }
 
 .post-card__open:focus-visible {
-  outline: 2px solid var(--primary);
+  z-index: 1;
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
@@ -487,8 +538,8 @@ textarea {
   top: var(--space-2);
   left: var(--space-2);
   z-index: 10;
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   min-height: 0;
   opacity: 0;
   pointer-events: none;
@@ -502,10 +553,9 @@ textarea {
   pointer-events: auto;
 }
 
-.post-card__favorite:hover span,
-.post-card__favorite:focus-visible span,
-.post-card__favorite[data-favorited='true'] span {
-  color: var(--warning);
+.post-card__favorite[data-favorited='true'] {
+  color: var(--favorite-ink);
+  background-color: var(--glass-surface-strong);
 }
 
 /* DR-039 / DR-045：右上角状态角标默认隐藏，hover / focus 时揭示 */
@@ -594,6 +644,55 @@ textarea {
   transition:
     opacity var(--motion-fast) ease-out,
     filter var(--motion-fast) ease-out;
+}
+
+.post-card__image::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 27%,
+    rgba(238, 249, 255, 0.12) 43%,
+    rgba(255, 255, 255, 0.54) 50%,
+    rgba(238, 249, 255, 0.13) 55%,
+    transparent 72%
+  );
+  opacity: 0;
+  pointer-events: none;
+  content: '';
+}
+
+@keyframes cardReflection {
+  0% {
+    opacity: 0;
+    transform: translateX(-85%);
+  }
+  28% {
+    opacity: 0.86;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(85%);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .post-card:not(.post-card--select-mode):hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-gallery);
+  }
+
+  :root:not([data-motion='reduced'])
+    .post-card:not(.post-card--select-mode):hover
+    .post-card__image::after {
+    animation: cardReflection var(--motion-reflection) var(--ease-out);
+  }
+}
+
+.masonry-grid__item:hover,
+.masonry-grid__item:focus-within {
+  z-index: 1;
 }
 
 /* 02 §6.2：已看用"透明度 + 饱和度"双编码，hover/focus 恢复亮度 */

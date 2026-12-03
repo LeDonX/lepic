@@ -8,7 +8,6 @@ interface PageCardProps {
   hidden?: boolean;
 }
 
-/** DR-121：透明页面容器，内容直接呈现在窗口背景上。 */
 export function PageCard({ children, hidden = false }: PageCardProps): ReactElement {
   return (
     <div className={styles.root} hidden={hidden}>

@@ -2,8 +2,9 @@ import type { Post } from '@shared/models';
 import type { MouseEvent, ReactElement } from 'react';
 
 import { BadgeStack } from './BadgeStack';
-import { IconButton } from './ui/Button';
 import { HoverMeta } from './HoverMeta';
+import { IconButton } from './ui/Button';
+import { Icon } from './ui/Icon';
 
 export interface PostCardProps {
   post: Post;
@@ -23,7 +24,7 @@ export interface PostCardProps {
   onContextMenu?(x: number, y: number): void;
   /** T-41：瀑布流由外层给定宽高，图片铺满整卡；尺寸/画师信息改为 hover 浮层（T-42） */
   fill?: boolean;
-  onOpen(post: Post): void;
+  onOpen(post: Post, source: HTMLButtonElement): void;
 }
 
 /**
@@ -94,7 +95,7 @@ export function PostCard({
             onToggleSelect(post, event.shiftKey);
             return;
           }
-          onOpen(post);
+          onOpen(post, event.currentTarget);
         }}
       >
         <div className="post-card__image">
@@ -109,9 +110,7 @@ export function PostCard({
         </div>
       </button>
 
-      {unread ? (
-        <span className="post-card__unread" aria-label="未读" title="未读" />
-      ) : null}
+      {unread ? <span className="post-card__unread" aria-label="未读" title="未读" /> : null}
 
       {/* 已看只用降低亮度表达，不再渲染 ✓ 角标（DR-045）；收藏由左上角 ☆/★ 承担 */}
       <BadgeStack
@@ -130,7 +129,7 @@ export function PostCard({
           title={favorited ? '取消收藏' : '收藏'}
           onClick={handleToggle}
         >
-          <span aria-hidden="true">{favorited ? '★' : '☆'}</span>
+          <Icon name="star" filled={favorited} />
         </IconButton>
       ) : null}
 
@@ -144,7 +143,7 @@ export function PostCard({
           title={selected ? '取消选择' : '选择（Shift 连选）'}
           onClick={handleToggleSelect}
         >
-          <span aria-hidden="true">{selected ? '✓' : ''}</span>
+          {selected ? <Icon name="check" /> : null}
         </button>
       ) : null}
     </div>

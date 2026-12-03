@@ -15,17 +15,20 @@ import {
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
-import type { MouseEvent, PointerEvent, ReactElement } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { Button } from './ui/Button';
+import { inkFrames } from './detail-transition';
 import { DetailInfoPanel } from './DetailInfoPanel';
 import styles from './DetailOverlay.module.css';
 import { DetailQueue } from './DetailQueue';
 import { ImageProgress } from './ImageProgress';
+import { Button } from './ui/Button';
+import { Icon } from './ui/Icon';
 import { ZoomLayer } from './ZoomLayer';
 
 export interface DetailOverlayProps {
+  source: HTMLButtonElement | undefined;
   posts: readonly Post[];
   index: number;
   /** T-21：当前图片是否已收藏，与已看状态独立 */
@@ -64,36 +67,12 @@ function ImageLoadError({ title, message, onRetry }: ImageLoadErrorProps): React
   );
 }
 
-/** DR-111：信息栏 / 队列的 hover 触发区在自身矩形基础上向外延伸的距离 */
-const HOVER_ZONE_MARGIN = 24;
-
-/** DR-112：顶部返回按钮的唤出区域高度 */
-const TOP_BACK_ZONE = 96;
-
-function isPointInExpandedRect(
-  element: HTMLElement | null,
-  clientX: number,
-  clientY: number,
-  margin: number
-): boolean {
-  if (element === null) return false;
-  const rect = element.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return false;
-  return (
-    clientX >= rect.left - margin &&
-    clientX <= rect.right + margin &&
-    clientY >= rect.top - margin &&
-    clientY <= rect.bottom + margin
-  );
-}
-
 /**
- * 02 §5 / DR-099：覆盖式详情面板。面板覆盖右侧白卡，侧栏与外壳保持可见；
- * 打开时顶部工具栏、右侧信息栏、底部队列与左右箭头一起显示，1s 后一起淡出，
- * 鼠标靠近任意边缘时全部重新出现；切图沿用当前显隐状态，不重新计时。
+ * DR-134：沿入口图片展开的详情。返回、信息与队列均使用固定控件。
  * DR-104 / DR-105：只加载 sample，原图仅在下载时获取，sample 就绪前用结果页缩略图占位。
  */
 export function DetailOverlay({
+  source,
   posts,
   index,
   favorited,
@@ -110,10 +89,7 @@ export function DetailOverlay({
   /** DR-104：查看器只加载预览图，原图仅在下载时获取 */
   const sample = useImageSnapshot(post?.sampleUrl ?? '');
   const [transform, setTransform] = useState<ViewerTransform>(resetViewerTransform);
-  /** DR-111：队列与信息栏仅在指针靠近它们自身（外扩 24px）时显示 */
-  const [hovered, setHovered] = useState(false);
-  /** DR-112：顶部返回按钮仅在指针进入白卡上部分时显示 */
-  const [backVisible, setBackVisible] = useState(false);
+  const [panel, setPanel] = useState<'info' | 'queue' | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<DownloadNotice | null>(null);
   const [downloadError, setDownloadError] = useState<{ postId: number; message: string } | null>(
     null
@@ -128,9 +104,57 @@ export function DetailOverlay({
     taskId: string;
   } | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const infoZoneRef = useRef<HTMLDivElement | null>(null);
-  const queueZoneRef = useRef<HTMLDivElement | null>(null);
-  const nextButtonRef = useRef<HTMLButtonElement | null>(null);
+  const animationRef = useRef<Animation | null>(null);
+  const closingRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog === null) return;
+    const frames = inkFrames(dialog, source);
+    if (frames !== null) {
+      animationRef.current = dialog.animate(frames, {
+        duration: 420,
+        easing: 'cubic-bezier(.2,.65,.3,1)'
+      });
+    }
+    dialog.focus({ preventScroll: true });
+    return () => {
+      animationRef.current?.cancel();
+      animationRef.current = null;
+    };
+  }, [source]);
+
+  const requestClose = useCallback((): void => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const finish = (): void => {
+      onClose();
+      source?.focus({ preventScroll: true });
+    };
+    const dialog = dialogRef.current;
+    if (dialog === null) return finish();
+    const frames = inkFrames(dialog, source);
+    if (frames === null) return finish();
+
+    const style = getComputedStyle(dialog);
+    const clipPath = style.clipPath;
+    const opacity = style.opacity;
+    animationRef.current?.cancel();
+    const [start, ...remaining] = frames;
+    if (start === undefined) return finish();
+    const exitFrames =
+      clipPath === 'none'
+        ? [...remaining.reverse(), start].map(({ clipPath, opacity }) => ({ clipPath, opacity }))
+        : [{ clipPath, opacity }, start];
+    dialog.dataset['closing'] = 'true';
+    const animation = dialog.animate(exitFrames, {
+      duration: 300,
+      easing: 'cubic-bezier(.4,0,.7,.45)',
+      fill: 'forwards'
+    });
+    animationRef.current = animation;
+    void animation.finished.then(finish, () => undefined);
+  }, [onClose, source]);
 
   // DR-050：切图时查询该图是否已有完成任务；异步查询避免同步 setState
   useEffect(() => {
@@ -315,17 +339,38 @@ export function DetailOverlay({
   const previousIndex = stepIndex(index, -1, postCount);
   const nextIndex = stepIndex(index, 1, postCount);
 
-  // 打开时把焦点交给对话框，Esc/方向键才有稳定的作用域（02 §13）
-  useEffect(() => {
-    dialogRef.current?.focus();
-  }, []);
-
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
+      const dialog = dialogRef.current;
+      if (
+        dialog === null ||
+        dialog.getClientRects().length === 0 ||
+        (document.activeElement !== document.body && !dialog.contains(document.activeElement)) ||
+        event.defaultPrevented ||
+        closingRef.current
+      )
+        return;
+      if (event.key === 'Tab') {
+        const controls = Array.from(
+          dialog.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
+        ).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0);
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (
+          document.activeElement === document.body ||
+          (event.shiftKey
+            ? document.activeElement === first || document.activeElement === dialog
+            : document.activeElement === last)
+        ) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+        return;
+      }
       switch (event.key) {
         case 'Escape':
           event.preventDefault();
-          onClose();
+          requestClose();
           break;
         case 'ArrowLeft': {
           event.preventDefault();
@@ -346,6 +391,7 @@ export function DetailOverlay({
           break;
         }
         case ' ':
+          if (event.target instanceof HTMLButtonElement) break;
           event.preventDefault();
           setTransform(resetViewerTransform());
           break;
@@ -388,7 +434,7 @@ export function DetailOverlay({
     downloadedTask,
     handleDownload,
     index,
-    onClose,
+    requestClose,
     onIndexChange,
     onToggleFavorite,
     post,
@@ -429,80 +475,77 @@ export function DetailOverlay({
     handleSelectIndex(nextIndex);
   };
 
-  const handleOverlayClick = (event: MouseEvent<HTMLDivElement>): void => {
-    if (event.target === event.currentTarget) onClose();
-  };
-
-  /** DR-111：指针进入信息栏或队列及其外扩热区才显示，其余区域保持隐藏 */
-  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-    const inInfoZone = isPointInExpandedRect(
-      infoZoneRef.current,
-      event.clientX,
-      event.clientY,
-      HOVER_ZONE_MARGIN
-    );
-    const inQueueZone =
-      !inInfoZone &&
-      isPointInExpandedRect(queueZoneRef.current, event.clientX, event.clientY, HOVER_ZONE_MARGIN);
-    // DR-114：信息栏出现后右侧箭头会左移，需把箭头自身也算进热区，避免移向箭头时面板闪退
-    const overNextButton = isPointInExpandedRect(
-      nextButtonRef.current,
-      event.clientX,
-      event.clientY,
-      0
-    );
-    setHovered(inInfoZone || inQueueZone || overNextButton);
-
-    // DR-112：指针进入白卡上部分时显示返回按钮
-    const overlayRect = event.currentTarget.getBoundingClientRect();
-    setBackVisible(event.clientY - overlayRect.top <= TOP_BACK_ZONE);
-  };
-
   return (
     <div
       className={styles.overlay}
       role="dialog"
       aria-modal="true"
       aria-label="图片详情"
-      data-controls={hovered ? 'shown' : 'hidden'}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={() => {
-        setHovered(false);
-        setBackVisible(false);
-      }}
+      data-panel={panel ?? undefined}
     >
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
-        <div className={styles.body} onClick={handleOverlayClick}>
-          <button
-            type="button"
-            className={styles.closeButton}
-            aria-label="关闭详情"
-            data-visible={backVisible ? 'true' : undefined}
-            onClick={onClose}
-          >
-            <svg
-              className={styles.closeIcon}
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
+        <div className={styles.body}>
+          <div className={styles.toolbar} role="group" aria-label="图片详情工具">
+            <Button className={styles.toolButton} variant="ghost" onClick={requestClose}>
+              <Icon name="back" />
+              返回
+            </Button>
+            <Button
+              className={styles.toolButton}
+              variant="ghost"
+              aria-label="图片信息"
+              title="图片信息"
+              aria-expanded={panel === 'info'}
+              onClick={() => setPanel(panel === 'info' ? null : 'info')}
             >
-              <path
-                d="M6 6l12 12M18 6L6 18"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
+              <Icon name="info" />
+            </Button>
+            <Button
+              className={styles.toolButton}
+              variant="ghost"
+              aria-label="缩略图队列"
+              title="缩略图队列"
+              aria-expanded={panel === 'queue'}
+              onClick={() => setPanel(panel === 'queue' ? null : 'queue')}
+            >
+              <Icon name="queue" />
+            </Button>
+            <Button
+              className={styles.toolButton}
+              variant="ghost"
+              aria-label={favorited ? '取消收藏' : '收藏'}
+              title={favorited ? '取消收藏' : '收藏'}
+              aria-pressed={favorited}
+              onClick={() => onToggleFavorite(post)}
+            >
+              <Icon name="star" filled={favorited} />
+            </Button>
+            <Button
+              className={styles.toolButton}
+              variant="ghost"
+              aria-label={isDownloaded ? '打开所在文件夹' : '下载'}
+              title={isDownloaded ? '打开所在文件夹' : '下载'}
+              onClick={() => (isDownloaded ? handleReveal(post) : handleDownload(post))}
+            >
+              <Icon name={isDownloaded ? 'folder' : 'download'} />
+            </Button>
+          </div>
+          {panel !== 'info' && (downloadStatus !== null || downloadFailure !== null) ? (
+            <div className={styles.downloadToast} role="status">
+              {downloadFailure ?? downloadStatus}
+            </div>
+          ) : null}
 
           <button
             type="button"
             className={styles.navButton}
+            data-direction="previous"
             aria-label="上一张"
+            title="上一张"
             disabled={previousIndex === null}
             onClick={handlePrev}
           >
-            ‹
+            <Icon name="left" />
           </button>
 
           <ZoomLayer
@@ -539,39 +582,41 @@ export function DetailOverlay({
           <button
             type="button"
             className={styles.navButton}
+            data-direction="next"
             aria-label="下一张"
-            ref={nextButtonRef}
+            title="下一张"
             disabled={nextIndex === null}
             onClick={handleNext}
           >
-            ›
+            <Icon name="right" />
           </button>
 
-          <div ref={queueZoneRef} className={styles.queueSlot}>
-            <DetailQueue posts={posts} index={index} onSelect={handleSelectIndex} />
-          </div>
+          {panel === 'queue' ? (
+            <div className={styles.queueSlot}>
+              <DetailQueue posts={posts} index={index} onSelect={handleSelectIndex} />
+            </div>
+          ) : null}
 
-          <div ref={infoZoneRef} className={styles.infoSlot}>
-            <DetailInfoPanel
-              post={post}
-              favorited={favorited}
-              onToggleFavorite={onToggleFavorite}
-              downloadStatus={downloadStatus}
-              downloadRatio={downloadRatio}
-              downloadFailure={downloadFailure}
-              downloaded={isDownloaded}
-              onDownload={handleDownloadVariant}
-              onReveal={handleReveal}
-              onRedownload={handleRedownload}
-              onTagSearch={onTagSearch}
-              onFollowTag={handleFollowTag}
-              followedTags={followedTags}
-              followPendingTag={followPendingTag}
-              followError={
-                followError !== null && followError.postId === post.id ? followError.message : null
-              }
-            />
-          </div>
+          <DetailInfoPanel
+            expanded={panel === 'info'}
+            post={post}
+            favorited={favorited}
+            onToggleFavorite={onToggleFavorite}
+            downloadStatus={downloadStatus}
+            downloadRatio={downloadRatio}
+            downloadFailure={downloadFailure}
+            downloaded={isDownloaded}
+            onDownload={handleDownloadVariant}
+            onReveal={handleReveal}
+            onRedownload={handleRedownload}
+            onTagSearch={onTagSearch}
+            onFollowTag={handleFollowTag}
+            followedTags={followedTags}
+            followPendingTag={followPendingTag}
+            followError={
+              followError !== null && followError.postId === post.id ? followError.message : null
+            }
+          />
         </div>
       </div>
     </div>

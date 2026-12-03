@@ -8,10 +8,22 @@
   flex: 1;
   flex-direction: column;
   overflow: hidden;
-  background-color: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--glass-panel);
+  box-shadow: var(--glass-control-shadow);
+  backdrop-filter: blur(12px) saturate(125%);
 }
 
 /* 页面用 hidden 常驻挂载；作者样式的 display 会覆盖浏览器默认的 [hidden] */
 .root[hidden] {
   display: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }

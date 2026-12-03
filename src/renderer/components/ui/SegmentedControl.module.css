@@ -51,6 +51,47 @@
   color: var(--text-disabled, #b8bec8);
 }
 
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .item {
+  min-height: var(--control-height-md);
+  border-radius: 999px;
+  background: var(--sky-control-fill);
+  color: var(--toolbar-control-ink, var(--text-primary));
+  font-weight: 500;
+  text-shadow: var(--toolbar-control-text-shadow, none);
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass'])
+  .item:hover:not(:disabled):not([aria-pressed='true']) {
+  background: var(--sky-control-hover);
+  color: var(--toolbar-control-ink, var(--text-primary));
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .item[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  text-shadow: none;
+  box-shadow: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .item:disabled {
+  opacity: 0.58;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .item:focus-visible {
+  outline-color: var(--toolbar-control-focus, var(--focus-ring));
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .root { background: #f8faff; }
 }

@@ -11,7 +11,10 @@ export function TitleBar(): ReactElement {
   const [maximized, setMaximized] = useState(false);
 
   // 10 §4.3：主进程在最大化 / 还原时广播状态，驱动最大化按钮在还原图标间切换
-  useEffect(() => window.booru.onWindowState((state) => setMaximized(state.maximized)), []);
+  useEffect(
+    () => window.booru.onWindowState((state) => setMaximized(state.maximized || state.fullscreen)),
+    []
+  );
 
   const handleMinimize = (): void => {
     void window.booru.minimizeWindow().catch(() => {

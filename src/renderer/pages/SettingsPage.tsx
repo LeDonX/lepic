@@ -20,7 +20,9 @@ import {
   BACKGROUND_LABELS,
   BACKGROUND_PRESETS,
   MOTION_LABELS,
-  MOTION_MODES
+  MOTION_MODES,
+  VISUAL_STYLE_LABELS,
+  VISUAL_STYLES
 } from '@shared/theme';
 import type { UpdateState } from '@shared/updates';
 import type { ReactElement } from 'react';
@@ -777,6 +779,26 @@ export function SettingsPage(): ReactElement {
 
       {/* T-38 / DR-093：亮色为默认，暗色入口置灰；底色预设切换即预览并落盘 */}
       <SettingsSection id="settings-appearance" title="外观">
+        <div className={styles.item}>
+          <h3 className={styles.itemTitle}>视觉风格</h3>
+          <div className={styles.options} role="radiogroup" aria-label="视觉风格">
+            {VISUAL_STYLES.map((visualStyle) => (
+              <label key={visualStyle} className={styles.option} data-disabled={busy}>
+                <input
+                  type="radio"
+                  name="settings-visual-style"
+                  checked={draft.appearance.visualStyle === visualStyle}
+                  disabled={busy}
+                  onChange={() => {
+                    changeAppearance({ visualStyle });
+                  }}
+                />
+                <span>{VISUAL_STYLE_LABELS[visualStyle]}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
         <div className={styles.item}>
           <h3 className={styles.itemTitle}>主题</h3>
           <p className={styles.description}>

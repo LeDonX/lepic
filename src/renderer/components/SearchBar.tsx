@@ -1,5 +1,6 @@
-import type { AnySiteId } from '@shared/constants';
 import { Button, IconButton } from '@renderer/components/ui/Button';
+import { Icon } from '@renderer/components/ui/Icon';
+import type { AnySiteId } from '@shared/constants';
 import type { TagSuggestion } from '@shared/models';
 import { activeToken, replaceActiveToken, suggestPrefix } from '@shared/tags';
 import type { ChangeEvent, FormEvent, KeyboardEvent, ReactElement } from 'react';
@@ -179,7 +180,7 @@ export function SearchBar({
                     setChips((previous) => previous.filter((item) => item !== chip));
                   }}
                 >
-                  ×
+                  <Icon name="close" />
                 </IconButton>
               </span>
             ))}
@@ -187,6 +188,9 @@ export function SearchBar({
         ) : null}
 
         <div className="search-bar__input-wrap">
+          <span className="search-bar__icon" aria-hidden="true">
+            <Icon name="search" />
+          </span>
           <input
             className="search-bar__input"
             type="search"
@@ -290,7 +294,7 @@ export function SearchBar({
                         onDeleteHistory(item);
                       }}
                     >
-                      ×
+                      <Icon name="close" />
                     </IconButton>
                   </li>
                 ))}
@@ -300,7 +304,7 @@ export function SearchBar({
         </div>
       </div>
 
-      <Button variant="primary" type="submit" disabled={disabled}>
+      <Button className="search-bar__action" variant="primary" type="submit" disabled={disabled}>
         搜索
       </Button>
     </form>

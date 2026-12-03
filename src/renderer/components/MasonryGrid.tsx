@@ -26,7 +26,7 @@ export interface MasonryGridProps {
   onToggleSelect?(post: Post, shiftKey: boolean): void;
   /** 右键卡片菜单（DR-046），坐标透传给页面 */
   onContextMenu?(x: number, y: number): void;
-  onOpen(post: Post): void;
+  onOpen(post: Post, source: HTMLButtonElement): void;
 }
 
 function postKey(post: Post): string {
@@ -52,6 +52,7 @@ export function MasonryGrid({
   onOpen
 }: MasonryGridProps): ReactElement {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [scrollTop, setScrollTop] = useState(0);
   const [batchStarts, setBatchStarts] = useState<readonly number[]>([0]);
@@ -92,14 +93,18 @@ export function MasonryGrid({
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (element === null) return;
+    const canvas = canvasRef.current;
+    if (element === null || canvas === null) return;
 
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry === undefined) return;
-      setViewport({ width: entry.contentRect.width, height: entry.contentRect.height });
+    const observer = new ResizeObserver(() => {
+      const width = canvas.clientWidth;
+      const height = element.clientHeight;
+      setViewport((current) =>
+        width === current.width && height === current.height ? current : { width, height }
+      );
     });
     observer.observe(element);
+    observer.observe(canvas);
     return () => observer.disconnect();
   }, []);
 
@@ -171,7 +176,7 @@ export function MasonryGrid({
 
   return (
     <div className="masonry-grid" ref={scrollRef} onScroll={handleScroll}>
-      <div className="masonry-grid__canvas" style={{ height: layout.height }}>
+      <div className="masonry-grid__canvas" ref={canvasRef} style={{ height: layout.height }}>
         {visibleSlots.map((slot) => {
           const post = posts[slot.index];
           if (post === undefined) return null;

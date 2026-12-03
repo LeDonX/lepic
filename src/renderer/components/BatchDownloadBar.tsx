@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
-import { Button } from './ui/Button';
 import styles from './BatchDownloadBar.module.css';
+import { Button } from './ui/Button';
 
 export interface BatchDownloadBarProps {
   selectedCount: number;

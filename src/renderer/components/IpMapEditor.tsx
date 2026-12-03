@@ -1,8 +1,8 @@
 import type { HostMapEntry } from '@shared/hostmap';
 import type { ReactElement } from 'react';
 
-import { Button } from './ui/Button';
 import styles from './IpMapEditor.module.css';
+import { Button } from './ui/Button';
 
 export interface IpMapEditorProps {
   entries: HostMapEntry[];

@@ -26,3 +26,15 @@
   min-height: 0;
   flex: 1;
 }
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .shell {
+  padding: 0;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .alert {
+  margin-inline: var(--space-4);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .body {
+  gap: 0;
+}
