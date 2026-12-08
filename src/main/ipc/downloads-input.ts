@@ -32,6 +32,8 @@ const postSchema = z.object({
   tags: z.array(postTagSchema).max(500),
   createdAt: z.number().int().nonnegative(),
   source: z.string().optional(),
+  // DR-144：上传者随 Post 快照传入，批量入队时一并校验
+  uploader: z.string().optional(),
   // DR-051：原图为 PNG 时站点提供的 JPEG 压缩版；可缺省，缺省视为没有独立版本
   jpegUrl: z.string().optional(),
   jpegFileSize: z.number().int().nonnegative().optional()

@@ -5,6 +5,11 @@ import { refreshFollowsOnStartup, registerIpcHandlers } from '@main/ipc/registry
 import { getConfigPath, readConfig } from '@main/network/hostmap';
 import { prewarmKonachan } from '@main/network/http-site';
 import { applyProxyConfig } from '@main/network/proxy';
+import {
+  readWindowState,
+  WINDOW_STATE_FILE_NAME,
+  writeWindowState
+} from '@main/window-state';
 import { resolveWindowBounds, WINDOW_BACKGROUND_COLOR } from '@shared/constants';
 import { IPC_CHANNELS, type WindowState } from '@shared/ipc-contract';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, shell } from 'electron';
@@ -66,6 +71,9 @@ function publishWindowState(window: BrowserWindow): void {
 }
 
 function createMainWindow(): void {
+  // DR-145：恢复上次退出前的最大化状态
+  const windowStatePath = join(app.getPath('userData'), WINDOW_STATE_FILE_NAME);
+  const savedWindowState = readWindowState(windowStatePath);
   // DR-080：按主屏可用区域收敛，小屏 / 高 DPI 下默认尺寸不超出屏幕
   const bounds = resolveWindowBounds(screen.getPrimaryDisplay().workAreaSize);
   const window = new BrowserWindow({
@@ -90,6 +98,14 @@ function createMainWindow(): void {
   });
 
   mainWindow = window;
+  const persistWindowState = (): void => {
+    writeWindowState(windowStatePath, { maximized: window.isMaximized() });
+  };
+  // DR-145：最大化 / 还原即时落盘，关闭前再补一次终态
+  window.on('maximize', persistWindowState);
+  window.on('unmaximize', persistWindowState);
+  window.on('close', persistWindowState);
+
   dwm?.setAttribute(
     getWindowHandle(window),
     DWMWA_BORDER_COLOR,
@@ -134,6 +150,8 @@ function createMainWindow(): void {
   window.webContents.on('did-finish-load', pushWindowState);
 
   window.once('ready-to-show', () => {
+    // 先最大化再显示，避免窗口模式闪现一帧
+    if (savedWindowState.maximized) window.maximize();
     window.show();
   });
 

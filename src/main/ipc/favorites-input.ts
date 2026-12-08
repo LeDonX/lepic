@@ -22,7 +22,9 @@ const postSchema = z.object({
   score: z.number().int(),
   tags: z.array(postTagSchema).max(500),
   createdAt: z.number().int().nonnegative(),
-  source: z.string().optional()
+  source: z.string().optional(),
+  // DR-144：收藏快照保留上传者，避免详情页丢失
+  uploader: z.string().optional()
 });
 
 const toggleSchema = z

@@ -304,6 +304,8 @@ interface Post {
   tags: { name: string; type: string }[];        // API 返回空格字符串，type 为整数
   createdAt: number;                             // epoch 毫秒（05 §7）：API 的 epoch 秒 ×1000
   source?: string;
+  /** DR-144：moebooru 的上传者用户名（API `author`）；缺省表示站点未提供 */
+  uploader?: string;
 }
 ```
 
@@ -314,7 +316,7 @@ interface Post {
 3. 丢弃 `status !== 'active'` 的条目（仅 moebooru）
 4. 无 md5 站点（wallhaven / bing）`md5` 置空串、`tags` 置空数组，下载身份键与命名回退 `{site}_{id}`（DR-070）
 
-适配器负责把 moebooru 的 `tags` 字符串（空格分隔）解析为带类型标签；类型可来自 `/tag.json` 缓存，缺失时标为 `general`。
+适配器负责把 moebooru 的 `tags` 字符串（空格分隔）解析为带类型标签；类型优先取 `/post.json` 的 `api_version=2&include_tags=1` 类型表（热门另按 id 列表补取），缺失时标为 `general`（DR-144）。作者即首个 `type=artist` 标签，不另存字段；上传者写入 `uploader`。
 
 ### 5.3 查询解析
 
@@ -646,3 +648,4 @@ publish:
 | 2026-11-06 | T-60 / DR-089（会话 91）：渲染层再收敛为五页导航，「诊断」页签删除（`DiagnosticsPage` 移除）；诊断 UI 组件化为 `components/DiagnosticsPanel` 嵌入设置页末端分组，`diag:run` IPC 与主进程六项探针不变；`App.tsx` 不再挂载诊断页 |
 | 2026-11-21 | T-40 / DR-096（会话 100）：`posts:rankings` 入参由 `{site, kind, date?}` 改为 `{site, period, page?}`，`period` 为带榜类与日期/区间的判别联合（周榜 `range:{from,to}`）；`SiteAdapter.rankings(period, cursor)` 与 `buildRankingPath(period, page, limit)` 同步调整，`date:` 查询口径不变 |
 | 2026-11-27 | DR-017 落地：主窗口改 `frame: false` 并移除系统菜单，标题栏右侧自绘最小化 / 最大化 / 关闭按钮；§7 新增 `window:minimize` / `toggleMaximize` / `close` 与 `window:state` 广播 |
+| 2026-12-08 | T-70 / DR-144（会话 143）：§5.2 `Post` 新增 `uploader`；moebooru 适配器改用 `/post.json?api_version=2&include_tags=1` 消费 `{posts, tags}` 类型表，热门按 id 列表补取；作者取首个 `type=artist` 标签；§12 单测口径更新为 55 文件 / 542 条 |

@@ -40,6 +40,8 @@
 }
 
 .orb {
+  /* 临时验证：确认四个大圆波纹是否来自光斑，验证后按结论回退或替换 */
+  display: none;
   position: absolute;
   width: max(52vw, 460px);
   height: max(70vh, 460px);

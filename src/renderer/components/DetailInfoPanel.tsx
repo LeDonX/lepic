@@ -1,4 +1,5 @@
 import { type DownloadVariant, hasJpegVariant } from '@shared/downloads';
+import { postHoverMeta } from '@shared/hover-meta';
 import type { Post } from '@shared/models';
 import { formatFileSize } from '@shared/viewer';
 import type { ReactElement } from 'react';
@@ -104,6 +105,9 @@ export function DetailInfoPanel({
   // T-53：来源字段可能是「名称（主页）」形式，单独标注并按需提供可点击链接
   const sourceText = post.source?.trim() ?? '';
   const sourceUrl = sourceText.match(/https?:\/\/[^\s（）]+/)?.[0] ?? null;
+  // 07 DR-144：作者取首个 artist 标签，上传者取 moebooru 的 author
+  const artist = postHoverMeta(post).artist ?? '—';
+  const uploader = post.uploader ?? '—';
 
   const selectVariant = (variant: DownloadVariant): void => {
     setMenu(null);
@@ -141,6 +145,14 @@ export function DetailInfoPanel({
             </Button>
             {detailsOpen ? (
               <dl className={styles.detailsMenu}>
+                <div className={styles.metaRow}>
+                  <dt>作者</dt>
+                  <dd>{artist}</dd>
+                </div>
+                <div className={styles.metaRow}>
+                  <dt>上传者</dt>
+                  <dd>{uploader}</dd>
+                </div>
                 <div className={styles.metaRow}>
                   <dt>评分</dt>
                   <dd>★ {post.score}</dd>

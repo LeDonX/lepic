@@ -1,5 +1,12 @@
-.root { width: 160px; flex: none; font-size: var(--text-sm); }
+.root.root {
+  width: 160px;
+  flex: none;
+  font-size: var(--text-sm);
+}
 
 @media (max-width: 1100px) {
-  .root { width: 124px; font-size: var(--text-xs); }
+  .root.root {
+    width: 124px;
+    font-size: var(--text-xs);
+  }
 }

@@ -63,9 +63,11 @@ export function DatePicker({
   const [open, setOpen] = useState(false);
   const [activeDate, setActiveDate] = useState(value);
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(parseDate(value)));
+  const [monthDir, setMonthDir] = useState<'prev' | 'next' | null>(null);
   const minValue = min ?? '0001-01-01';
   const maxValue = max ?? '9999-12-31';
   const today = formatDate(new Date());
+  const canPickToday = today >= minValue && today <= maxValue;
   const clamp = (key: string): string =>
     key < minValue ? minValue : key > maxValue ? maxValue : key;
   const days = useMemo(() => {
@@ -93,14 +95,19 @@ export function DatePicker({
   const showCalendar = (): void => {
     const key = clamp(value);
     setActiveDate(key);
+    setMonthDir(null);
     setVisibleMonth(startOfMonth(parseDate(key)));
     focusRequested.current = true;
     setOpen(true);
   };
   const focusDate = (date: Date): void => {
     const key = clamp(formatDate(date));
+    const nextMonth = startOfMonth(parseDate(key));
+    if (nextMonth.getTime() !== visibleMonth.getTime()) {
+      setMonthDir(nextMonth.getTime() > visibleMonth.getTime() ? 'next' : 'prev');
+    }
     setActiveDate(key);
-    setVisibleMonth(startOfMonth(parseDate(key)));
+    setVisibleMonth(nextMonth);
     focusRequested.current = true;
   };
   const selectDate = (date: Date): void => {
@@ -116,6 +123,7 @@ export function DatePicker({
   const shiftMonth = (delta: number): void => {
     const next = moveMonth(parseDate(activeDate), delta);
     const key = clamp(formatDate(next));
+    setMonthDir(delta >= 0 ? 'next' : 'prev');
     setActiveDate(key);
     setVisibleMonth(startOfMonth(parseDate(key)));
   };
@@ -152,6 +160,8 @@ export function DatePicker({
     focusDate(next);
   };
 
+  const monthKey = `${visibleMonth.getFullYear()}-${visibleMonth.getMonth()}`;
+
   return (
     <>
       <button
@@ -168,27 +178,34 @@ export function DatePicker({
         <span className={styles.value}>{value}</span>
         <svg
           className={styles.calendarIcon}
-          width="14"
-          height="14"
+          width="15"
+          height="15"
           viewBox="0 0 20 20"
           fill="none"
           aria-hidden="true"
         >
+          <path
+            d="M3 7.2a2.7 2.7 0 0 1 2.7-2.7h8.6A2.7 2.7 0 0 1 17 7.2v1.6H3Z"
+            className={styles.calHead}
+          />
           <rect
             x="3"
             y="4.5"
             width="14"
             height="13"
-            rx="3"
+            rx="2.7"
             stroke="currentColor"
             strokeWidth="1.5"
           />
+          <path d="M3 8.8h14" stroke="currentColor" strokeWidth="1.35" opacity="0.72" />
           <path
-            d="M6.5 2.5v4m7-4v4M3 9h14"
+            d="M6.8 2.5v3.2m6.4-3.2v3.2"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1.55"
             strokeLinecap="round"
+            className={styles.calRings}
           />
+          <circle cx="10" cy="12.8" r="1.3" className={styles.calDot} />
         </svg>
       </button>
       <Popover
@@ -204,17 +221,19 @@ export function DatePicker({
           <header className={styles.header}>
             <button
               type="button"
-              className={styles.nav}
+              className={`${styles.nav} ${styles.navPrev}`}
               aria-label="上个月"
               disabled={!canShift(-1)}
               onClick={() => shiftMonth(-1)}
             >
               <Icon name="left" />
             </button>
-            <strong aria-live="polite">{monthLabel.format(visibleMonth)}</strong>
+            <strong key={monthKey} className={styles.monthTitle} aria-live="polite">
+              {monthLabel.format(visibleMonth)}
+            </strong>
             <button
               type="button"
-              className={styles.nav}
+              className={`${styles.nav} ${styles.navNext}`}
               aria-label="下个月"
               disabled={!canShift(1)}
               onClick={() => shiftMonth(1)}
@@ -222,7 +241,13 @@ export function DatePicker({
               <Icon name="right" />
             </button>
           </header>
-          <div role="grid" aria-label={monthLabel.format(visibleMonth)}>
+          <div
+            key={monthKey}
+            data-dir={monthDir ?? undefined}
+            className={styles.gridBody}
+            role="grid"
+            aria-label={monthLabel.format(visibleMonth)}
+          >
             <div className={styles.week} role="row">
               {weekdayLabels.map((weekday) => (
                 <span key={weekday} className={styles.weekday} role="columnheader">
@@ -263,6 +288,18 @@ export function DatePicker({
               </div>
             ))}
           </div>
+          {canPickToday ? (
+            <footer className={styles.footer}>
+              <button
+                type="button"
+                className={styles.todayBtn}
+                disabled={value === today}
+                onClick={() => selectDate(parseDate(today))}
+              >
+                回到今天
+              </button>
+            </footer>
+          ) : null}
         </section>
       </Popover>
     </>

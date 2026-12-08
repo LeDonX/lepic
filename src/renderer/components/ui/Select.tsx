@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type ReactElement,
   useCallback,
@@ -12,9 +13,32 @@ import styles from './Controls.module.css';
 import { Icon } from './Icon';
 import { Popover } from './Popover';
 
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  description?: string;
+  dotColor?: string;
+}
+
+/** 只滚动下拉浮层自身，不触发外层容器横向或纵向滚动 */
+function scrollOptionIntoView(option: HTMLDivElement | null | undefined): void {
+  const container = option?.parentElement;
+  if (!option || !container) return;
+  const top = option.offsetTop;
+  const bottom = top + option.offsetHeight;
+  const viewTop = container.scrollTop;
+  const viewBottom = viewTop + container.clientHeight;
+  if (top < viewTop) {
+    container.scrollTop = top;
+  } else if (bottom > viewBottom) {
+    container.scrollTop = bottom - container.clientHeight;
+  }
+}
+
 export interface SelectProps {
   value: string;
-  options: readonly { value: string; label: string; disabled?: boolean; description?: string }[];
+  options: readonly SelectOption[];
   onValueChange: (value: string) => void;
   disabled?: boolean;
   className?: string;
@@ -45,6 +69,8 @@ export function Select({
   const anchorRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const searchRef = useRef({ text: '', time: 0 });
+  const prevValueRef = useRef(value);
+  const swapTimerRef = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const selectedIndex = options.findIndex((option) => option.value === value);
@@ -55,18 +81,33 @@ export function Select({
     if (disabled && !previousDisabled.current) setOpen(false);
     previousDisabled.current = disabled;
   }, [disabled]);
+  useLayoutEffect(() => {
+    if (prevValueRef.current === value) return;
+    prevValueRef.current = value;
+    const trigger = anchorRef.current;
+    if (!trigger) return;
+    trigger.dataset.swapped = 'true';
+    if (swapTimerRef.current !== null) window.clearTimeout(swapTimerRef.current);
+    swapTimerRef.current = window.setTimeout(() => {
+      if (anchorRef.current) delete anchorRef.current.dataset.swapped;
+      swapTimerRef.current = null;
+    }, 260);
+    return () => {
+      if (swapTimerRef.current !== null) window.clearTimeout(swapTimerRef.current);
+    };
+  }, [value]);
   const activeOption = options[active];
   const activeIndex = activeOption && !activeOption.disabled ? active : -1;
   const close = useCallback(() => setOpen(false), []);
 
   useLayoutEffect(() => {
     if (!expanded) return;
-    optionRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+    scrollOptionIntoView(optionRefs.current[selectedIndex]);
   }, [expanded, options, selectedIndex]);
 
   useLayoutEffect(() => {
     if (!expanded) return;
-    optionRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
+    scrollOptionIntoView(optionRefs.current[activeIndex]);
   }, [activeIndex, expanded, options]);
 
   const first = options.findIndex((option) => !option.disabled);
@@ -179,8 +220,17 @@ export function Select({
         }}
         onKeyDown={onKeyDown}
       >
-        <span className={styles.selectLabel}>{selected?.label ?? ''}</span>
-        <span className={styles.chevron}>
+        <span className={styles.selectContent}>
+          {selected?.dotColor && (
+            <span
+              className={styles.selectDot}
+              style={{ '--dot-color': selected.dotColor } as CSSProperties}
+              aria-hidden="true"
+            />
+          )}
+          <span className={styles.selectLabel}>{selected?.label ?? ''}</span>
+        </span>
+        <span className={styles.chevron} aria-hidden="true">
           <Icon name="down" />
         </span>
       </button>
@@ -233,7 +283,23 @@ export function Select({
             }}
             onClick={() => choose(index)}
           >
-            <span>{option.label}</span>
+            <span className={styles.optionRow}>
+              <span className={styles.optionMain}>
+                {option.dotColor && (
+                  <span
+                    className={styles.selectDot}
+                    style={{ '--dot-color': option.dotColor } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{option.label}</span>
+              </span>
+              {option.value === value && (
+                <span className={styles.optionCheck} aria-hidden="true">
+                  <Icon name="check" />
+                </span>
+              )}
+            </span>
             {option.description && (
               <small id={`${listId}-${index}-description`}>{option.description}</small>
             )}

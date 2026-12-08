@@ -9,16 +9,18 @@ export interface HoverMetaProps {
 }
 
 /**
- * 02 §2.2 / DR-098：卡片底部渐变浮层，覆盖在图片上，不改变卡片尺寸与网格布局。
- * 只在卡片 hover / focus-within 时出现；纯展示信息，不拦截点击。
+ * 02 §2.2 / DR-098：卡片底部轻量渐变文字浮层，展示分辨率与画师，不改变卡片尺寸与网格布局。
+ * 只在卡片 hover / focus-within 时淡入；纯展示信息，不拦截点击。
  */
 export function HoverMeta({ post }: HoverMetaProps): ReactElement {
   const { size, artist } = postHoverMeta(post);
 
   return (
     <div className={styles.meta} aria-hidden="true">
-      <span>{size}</span>
-      {artist !== null ? <span className={styles.artist}>{artist}</span> : null}
+      <div className={styles.row}>
+        <span className={styles.size}>{size}</span>
+        {artist !== null ? <span className={styles.artist}>{artist}</span> : null}
+      </div>
     </div>
   );
 }

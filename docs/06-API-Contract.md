@@ -75,7 +75,7 @@
 | `updated_at` | number | `1793669007` | epoch 秒 |
 | `status` | string | `active` | 可能为 `pending` / `flagged` / `deleted` |
 | `source` | string | 推文链接 | 可为空字符串 |
-| `author` | string | `blooregardo` | 上传者 |
+| `author` | string\|null | `blooregardo` | 上传者用户名；映射为 `post.uploader`（DR-144），为 null / 空串时不写入 |
 | `has_children` | boolean | `false` | 是否有子图 |
 | `parent_id` | number\|null | `null` | 父图 |
 | `frames` | array | `[]` | 动图帧，通常空 |
@@ -87,6 +87,14 @@
 2. 时间：`created_at` × 1000 得到 epoch ms
 3. 过滤：`status !== 'active'` 的条目丢弃
 4. JPEG 变体：`jpeg_url` / `jpeg_file_size` 缺失时按 `''` / `0` 处理；`jpeg_url === file_url` 或大小为 0 表示没有独立压缩版（07 DR-051）
+
+**07 DR-144：作者与上传者**
+
+- 上传者：`author` 直接映射为 `post.uploader`；null 或空白不写入。
+- 作者：post 没有独立作者字段；作者即 `tags` 中 `type=artist` 的第一个标签。
+- 标签类型：`/post.json` 请求追加 `api_version=2&include_tags=1`，响应变为 `{ "posts": [...], "tags": { "<标签名>": "artist" } }`（2026-12-08 yande 实测，`fixtures/yande/posts-safe-v2.json`）；未知类型值按 general 处理。
+- 兼容：站点不支持 `api_version` 时仍返回数组，此时标签全部按 general、上传者照常解析，不报错。
+- 例外：`/post/popular_recent.json` 忽略 `api_version`，热门页改用 `/post.json?tags=id:a,b,c,…&api_version=2&include_tags=1` 再取一次类型（**多个 id 只能写一个 `id:` 前缀**，重复 `id:a,id:b` 会只命中第一条；空格为 AND；`..` 区间为并集，2026-12-09 实测）。
 
 ---
 
@@ -118,6 +126,9 @@
 | `GET /post.json?tags=date:2026-10-20 order:score&limit=100&page=1` | 200 | 日榜：该日共 83 条，`page=2` 为空；`date:` 单日 + `order:score` 排序正确，替代 `popular_by_day`（DR-092） |
 | `GET /post.json?tags=date:2026-10-19..2026-10-25 order:score&limit=100&page=1` | 200 | 周榜：`page` 1/2/3 各返回 100 条，区间可继续翻页（DR-092） |
 | `GET /post.json?tags=date:2026-10-01..2026-10-31 order:score&limit=100&page=1` | 200 | 月榜：`page` 1/2/3 各返回 100 条，区间可继续翻页（DR-092） |
+| `GET /post.json?tags=id:1271989&api_version=2&include_tags=1` | 200 | 返回 `{posts, tags}`，`tags` 为标签名→类型（`anmi: artist`）；`author` 同时存在（DR-144） |
+| `GET /post.json?tags=id:1273100,1273101&api_version=2&include_tags=1` | 200 | 多 id 以逗号或 `..` 区间均为并集，用于热门补取类型（DR-144） |
+| `GET /post/popular_recent.json?period=1d&api_version=2&include_tags=1` | 200 | 仍返回数组，**忽略 `api_version`**，不附带类型表（DR-144） |
 | `GET /comment.json?post_id=` | 未测 | 首版不使用 |
 | `GET /post.json` 无匹配 | 未测 | 预期 200 + `[]`，适配器需按空数组处理 |
 

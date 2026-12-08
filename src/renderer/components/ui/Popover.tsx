@@ -57,36 +57,40 @@ export function Popover({
       const width = Math.max(0, (viewport?.width ?? window.innerWidth) - 16);
       const height = Math.max(0, (viewport?.height ?? window.innerHeight) - 16);
       const rect = anchor.getBoundingClientRect();
-      // 上下可用空间取较大者，弹层高度按可用空间与视口比例自适应（不写死像素）
+      // 上下可用空间取较大者，弹层高度按可用空间与视口比例自适应
       const belowSpace = Math.max(0, topEdge + height - (rect.bottom + 6));
       const aboveSpace = Math.max(0, rect.top - 6 - topEdge);
-      panel.style.maxWidth = `${width}px`;
-      // 宽度由选项内容自适应，不再强制固定最小宽度
-      panel.style.minWidth = '0px';
+      panel.style.maxWidth = `${Math.min(420, width)}px`;
+      // 至少与触发按钮同宽，内容更长时按内容自然撑开
+      panel.style.minWidth = `${Math.ceil(rect.width)}px`;
       const natural = panel.scrollHeight;
       const placeBelow = natural <= belowSpace || belowSpace >= aboveSpace;
       const sideSpace = placeBelow ? belowSpace : aboveSpace;
-      let maxHeight = Math.min(sideSpace, height * 0.4);
+      let maxHeight = Math.min(sideSpace, height * 0.42);
       const option = panel.querySelector<HTMLElement>('[role="option"]');
-      const rowHeight = option ? option.getBoundingClientRect().height : 0;
+      const rowHeight = option ? option.offsetHeight : 0;
       if (rowHeight > 0) {
-        // 高度取完整选项行的整数倍，保证滚动时上下边界选项都完整显示
         const style = getComputedStyle(panel);
         const inset =
           (parseFloat(style.paddingTop) || 0) +
           (parseFloat(style.paddingBottom) || 0) +
           (parseFloat(style.borderTopWidth) || 0) +
           (parseFloat(style.borderBottomWidth) || 0);
+        const gap = parseFloat(style.rowGap || style.gap) || 0;
+        const step = rowHeight + gap;
         if (maxHeight >= inset + rowHeight) {
-          const rows = Math.floor((maxHeight - inset) / rowHeight);
-          maxHeight = inset + rows * rowHeight;
+          const rows = Math.floor((maxHeight - inset + gap) / step);
+          maxHeight = inset + rows * rowHeight + Math.max(0, rows - 1) * gap;
         }
       }
       panel.style.maxHeight = `${maxHeight}px`;
-      const bounds = panel.getBoundingClientRect();
-      const top = placeBelow ? rect.bottom + 6 : rect.top - bounds.height - 6;
-      panel.style.left = `${Math.max(leftEdge, Math.min(rect.left, leftEdge + width - bounds.width))}px`;
-      panel.style.top = `${Math.max(topEdge, Math.min(top, topEdge + height - bounds.height))}px`;
+      // 使用不受动画 transform 影响的布局尺寸计算定位，避免弹出或滚动时位置偏移
+      const panelWidth = panel.offsetWidth;
+      const panelHeight = panel.offsetHeight;
+      const top = placeBelow ? rect.bottom + 6 : rect.top - panelHeight - 6;
+      const left = Math.max(leftEdge, Math.min(rect.left, leftEdge + width - panelWidth));
+      panel.style.left = `${left}px`;
+      panel.style.top = `${Math.max(topEdge, Math.min(top, topEdge + height - panelHeight))}px`;
     };
     const isTopmost = () => openPopovers[openPopovers.length - 1] === panel;
     const onPointerDown = (event: PointerEvent) => {
@@ -112,8 +116,6 @@ export function Popover({
       closeRef.current();
     };
     const onFocusOut = (event: FocusEvent) => {
-      // 焦点在浮层内部元素间移动时，relatedTarget 才是新焦点；
-      // 此时 document.activeElement 可能短暂为 body（失焦与聚焦之间），不能据此判为离开
       const related = event.relatedTarget;
       if (related instanceof Node && (panel.contains(related) || anchor.contains(related))) return;
       queueMicrotask(() => {
@@ -124,6 +126,12 @@ export function Popover({
         closeRef.current();
       });
     };
+    const onScroll = (event: Event) => {
+      // 仅当触发按钮所在滚动容器移动时重算位置；浮层自身或无关内容区滚动不改位置
+      const target = event.target;
+      if (target instanceof Node && target !== document && !target.contains(anchor)) return;
+      reposition();
+    };
 
     reposition();
     document.addEventListener('pointerdown', onPointerDown, true);
@@ -131,12 +139,11 @@ export function Popover({
     document.addEventListener('focusout', onFocusOut, true);
     document.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('resize', reposition);
-    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('scroll', onScroll, true);
     window.visualViewport?.addEventListener('resize', reposition);
     window.visualViewport?.addEventListener('scroll', reposition);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reposition);
     observer?.observe(anchor);
-    observer?.observe(panel);
 
     if (initialFocus) {
       const target = panel.querySelector<HTMLElement>(
@@ -152,7 +159,7 @@ export function Popover({
       document.removeEventListener('focusout', onFocusOut, true);
       document.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('resize', reposition);
-      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.visualViewport?.removeEventListener('resize', reposition);
       window.visualViewport?.removeEventListener('scroll', reposition);
       observer?.disconnect();

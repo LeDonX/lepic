@@ -1,5 +1,6 @@
 import type { Post } from '@shared/models';
 import type { MouseEvent, ReactElement } from 'react';
+import { useState } from 'react';
 
 import { BadgeStack } from './BadgeStack';
 import { FavoriteButton, type ToggleFavorite } from './FavoriteButton';
@@ -43,6 +44,7 @@ export function PostCard({
   fill = false,
   onOpen
 }: PostCardProps): ReactElement {
+  const [imageLoaded, setImageLoaded] = useState(false);
   const firstTag = post.tags[0]?.name ?? 'post';
   // DR-048 / DR-049：多选态只负责勾选，收藏按钮不渲染，卡片也不响应 hover/focus 揭示
   const selectMode = onToggleSelect !== undefined;
@@ -93,13 +95,15 @@ export function PostCard({
           onOpen(post, event.currentTarget);
         }}
       >
-        <div className="post-card__image">
+        <div className="post-card__image" data-loaded={imageLoaded ? 'true' : undefined}>
           <img
             src={post.previewUrl}
             alt={`${firstTag} #${post.id}`}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
+            onLoad={() => setImageLoaded(true)}
+            onError={() => setImageLoaded(true)}
           />
           <HoverMeta post={post} />
         </div>
@@ -116,6 +120,7 @@ export function PostCard({
       {onToggleFavorite !== undefined && !selectMode ? (
         <FavoriteButton
           size="sm"
+          variant="ghost"
           className="post-card__favorite"
           post={post}
           favorited={favorited}

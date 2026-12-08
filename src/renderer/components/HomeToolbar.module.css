@@ -19,6 +19,9 @@
   --toolbar-control-ink: var(--sky-control-ink);
   --toolbar-control-text-shadow: var(--sky-control-text-shadow);
   --toolbar-control-focus: #355780;
+  --toolbar-track-fill: var(--sky-control-fill);
+  --toolbar-thumb-fill: rgba(249, 252, 255, 0.34);
+  --toolbar-thumb-ink: #ffffff;
 }
 
 /* 02 §2.1：800 宽只压缩、不隐藏、不出现横向滚动 */

@@ -1,0 +1,198 @@
+.root {
+  --rk-popular: #f43f5e;
+  --rk-popular-core: #f59e0b;
+  --rk-day: #f59e0b;
+  --rk-week: #0ea5e9;
+  --rk-month: #8b5cf6;
+  --rk-month-star: #f59e0b;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tabIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.tabIcon svg {
+  overflow: visible;
+}
+
+.tabIcon svg * {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 260ms cubic-bezier(0.26, 1.24, 0.44, 1),
+    opacity 180ms ease;
+}
+
+.flameOuter {
+  fill: var(--rk-popular);
+  fill-opacity: 0.24;
+  stroke: var(--rk-popular);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.flameCore {
+  fill: var(--rk-popular-core);
+}
+
+.sunCore {
+  fill: var(--rk-day);
+  fill-opacity: 0.26;
+  stroke: var(--rk-day);
+  stroke-width: 1.4;
+}
+
+.sunRays {
+  stroke: var(--rk-day);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.barOne {
+  fill: var(--rk-week);
+  opacity: 0.65;
+}
+
+.barTwo {
+  fill: var(--rk-week);
+}
+
+.barThree {
+  fill: var(--rk-week);
+  opacity: 0.82;
+}
+
+.moonBody {
+  fill: var(--rk-month);
+  fill-opacity: 0.24;
+  stroke: var(--rk-month);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.moonStar {
+  fill: var(--rk-month-star);
+}
+
+/* 悬停、选中与拖动经过微动效 */
+.root button:hover:not(:disabled) .flameOuter,
+.root button[aria-pressed='true']:not(:disabled) .flameOuter,
+.root button[data-drag-hover='true']:not(:disabled) .flameOuter {
+  fill-opacity: 0.36;
+  transform: scale(1.08);
+}
+
+.root button[aria-pressed='true']:not(:disabled) .flameCore,
+.root button[data-drag-hover='true']:not(:disabled) .flameCore {
+  animation: rkPulse 1.6s ease-in-out infinite;
+}
+
+.root button:hover:not(:disabled) .sunRays,
+.root button[aria-pressed='true']:not(:disabled) .sunRays,
+.root button[data-drag-hover='true']:not(:disabled) .sunRays {
+  transform: rotate(45deg) scale(1.08);
+}
+
+.root button:hover:not(:disabled) .barOne,
+.root button[aria-pressed='true']:not(:disabled) .barOne,
+.root button[data-drag-hover='true']:not(:disabled) .barOne {
+  animation: rkBarWave 520ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+
+.root button:hover:not(:disabled) .barTwo,
+.root button[aria-pressed='true']:not(:disabled) .barTwo,
+.root button[data-drag-hover='true']:not(:disabled) .barTwo {
+  animation: rkBarWave 520ms cubic-bezier(0.26, 1.24, 0.44, 1) 70ms;
+}
+
+.root button:hover:not(:disabled) .barThree,
+.root button[aria-pressed='true']:not(:disabled) .barThree,
+.root button[data-drag-hover='true']:not(:disabled) .barThree {
+  animation: rkBarWave 520ms cubic-bezier(0.26, 1.24, 0.44, 1) 140ms;
+}
+
+.root button:hover:not(:disabled) .moonBody,
+.root button[aria-pressed='true']:not(:disabled) .moonBody,
+.root button[data-drag-hover='true']:not(:disabled) .moonBody {
+  transform: rotate(-10deg) scale(1.06);
+}
+
+.root button:hover:not(:disabled) .moonStar,
+.root button[aria-pressed='true']:not(:disabled) .moonStar,
+.root button[data-drag-hover='true']:not(:disabled) .moonStar {
+  transform: scale(1.28);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
+  --rk-popular: #ff8fab;
+  --rk-popular-core: #ffd166;
+  --rk-day: #ffd166;
+  --rk-week: #7dd3fc;
+  --rk-month: #c4b5fd;
+  --rk-month-star: #fde047;
+}
+
+:global(html[data-theme='dark']) .root {
+  --rk-popular: #ff8fab;
+  --rk-popular-core: #ffd166;
+  --rk-day: #ffd166;
+  --rk-week: #7dd3fc;
+  --rk-month: #c4b5fd;
+  --rk-month-star: #fde047;
+}
+
+@media (max-width: 1100px) {
+  .tabIcon {
+    display: none;
+  }
+}
+
+@keyframes rkPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.26);
+    opacity: 1;
+  }
+}
+
+@keyframes rkBarWave {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(1.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-motion='system']) .tabIcon svg *,
+  :global(:root[data-motion='system']) .flameCore,
+  :global(:root[data-motion='system']) .barOne,
+  :global(:root[data-motion='system']) .barTwo,
+  :global(:root[data-motion='system']) .barThree {
+    transition: none;
+    animation: none;
+  }
+}
+
+:global(:root[data-motion='reduced']) .tabIcon svg *,
+:global(:root[data-motion='reduced']) .flameCore,
+:global(:root[data-motion='reduced']) .barOne,
+:global(:root[data-motion='reduced']) .barTwo,
+:global(:root[data-motion='reduced']) .barThree {
+  transition: none;
+  animation: none;
+}

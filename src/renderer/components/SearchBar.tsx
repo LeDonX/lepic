@@ -1,9 +1,9 @@
-import { Button, IconButton } from '@renderer/components/ui/Button';
+import { IconButton } from '@renderer/components/ui/Button';
 import { Icon } from '@renderer/components/ui/Icon';
 import type { AnySiteId } from '@shared/constants';
 import type { TagSuggestion } from '@shared/models';
 import { activeToken, replaceActiveToken, suggestPrefix } from '@shared/tags';
-import type { ChangeEvent, FormEvent, KeyboardEvent, ReactElement } from 'react';
+import type { ChangeEvent, CSSProperties, FormEvent, KeyboardEvent, ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 /** 02 §3：停止输入 300ms 后触发联想 */
@@ -159,7 +159,12 @@ export function SearchBar({
   };
 
   const showSuggestions = suggestions.length > 0;
-  const showHistory = historyOpen && !showSuggestions && draft.trim() === '' && chips.length === 0;
+  const showHistory =
+    historyOpen &&
+    history.length > 0 &&
+    !showSuggestions &&
+    draft.trim() === '' &&
+    chips.length === 0;
   const showOverlay = showSuggestions || showHistory;
 
   return (
@@ -188,32 +193,67 @@ export function SearchBar({
         ) : null}
 
         <div className="search-bar__input-wrap">
-          <span className="search-bar__icon" aria-hidden="true">
-            <Icon name="search" />
-          </span>
-          <input
-            className="search-bar__input"
-            type="search"
-            placeholder="输入标签、rating:s 或 score:>=100"
-            aria-label="搜索标签"
-            aria-autocomplete="list"
-            aria-expanded={showOverlay}
-            role="combobox"
-            value={draft}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setDraft(event.target.value);
-              setHistoryOpen(false);
-              scheduleSuggest(event.target.value);
-            }}
-            onKeyDown={handleKeyDown}
-            onFocus={() => {
-              if (history.length > 0) setHistoryOpen(true);
-            }}
-            onBlur={() => {
-              cancelSuggest();
-              setHistoryOpen(false);
-            }}
-          />
+          <div className="search-bar__shell">
+            <input
+              className="search-bar__input"
+              type="search"
+              placeholder="输入标签、rating:s 或 score:>=100"
+              aria-label="搜索标签"
+              aria-autocomplete="list"
+              aria-expanded={showOverlay}
+              role="combobox"
+              value={draft}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                setDraft(event.target.value);
+                setHistoryOpen(false);
+                scheduleSuggest(event.target.value);
+              }}
+              onKeyDown={handleKeyDown}
+              onFocus={() => {
+                if (history.length > 0) setHistoryOpen(true);
+              }}
+              onBlur={() => {
+                cancelSuggest();
+                setHistoryOpen(false);
+              }}
+            />
+            {draft !== '' ? (
+              <button
+                type="button"
+                className="search-bar__clear"
+                aria-label="清空输入"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                onClick={() => {
+                  setDraft('');
+                  cancelSuggest();
+                  if (history.length > 0) setHistoryOpen(true);
+                }}
+              >
+                <Icon name="close" />
+              </button>
+            ) : null}
+            <button
+              type="submit"
+              className="search-bar__submit-icon"
+              aria-label="搜索"
+              title="搜索"
+              disabled={disabled}
+            >
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="8.8" cy="8.8" r="5.3" className="search-bar__lens" />
+                <circle cx="7.4" cy="7.3" r="1.15" className="search-bar__spark" />
+                <path
+                  d="m13 13 4.2 4.2"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  className="search-bar__handle"
+                />
+              </svg>
+            </button>
+          </div>
 
           {showSuggestions ? (
             <ul className="tag-suggest" role="listbox" aria-label="标签联想">
@@ -247,24 +287,45 @@ export function SearchBar({
           {showHistory ? (
             <div className="search-history">
               <div className="search-history__header">
-                <span className="search-history__title">搜索历史</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
+                <span className="search-history__title">
+                  <svg
+                    className="search-history__clock"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle cx="8" cy="8" r="5.8" className="search-history__clock-ring" />
+                    <path
+                      d="M8 4.8v3.4l2.3 1.4"
+                      className="search-history__clock-hand"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  最近搜索
+                </span>
+                <button
                   type="button"
+                  className="search-history__clear"
                   // 阻止按下时输入框失焦，保证点击能落在按钮上
                   onMouseDown={(event) => {
                     event.preventDefault();
                   }}
-                  onClick={onClearHistory}
+                  onClick={() => {
+                    setHistoryOpen(false);
+                    onClearHistory();
+                  }}
                 >
                   清空
-                </Button>
+                </button>
               </div>
               <ul className="search-history__list" role="listbox" aria-label="搜索历史">
-                {history.map((item) => (
+                {history.map((item, index) => (
                   <li
                     className="search-history__item"
+                    style={{ '--chip-i': Math.min(index, 12) } as CSSProperties}
                     key={item}
                     role="option"
                     aria-selected={false}
@@ -272,6 +333,7 @@ export function SearchBar({
                     <button
                       type="button"
                       className="search-history__query"
+                      title={item}
                       onMouseDown={(event) => {
                         event.preventDefault();
                       }}
@@ -279,13 +341,12 @@ export function SearchBar({
                         selectHistory(item);
                       }}
                     >
-                      {item}
+                      <span className="search-history__dot" aria-hidden="true" />
+                      <span className="search-history__text">{item}</span>
                     </button>
-                    <IconButton
-                      size="sm"
-                      variant="ghost"
+                    <button
                       type="button"
-                      style={{ flex: 'none' }}
+                      className="search-history__remove"
                       aria-label={`删除历史 ${item}`}
                       onMouseDown={(event) => {
                         event.preventDefault();
@@ -295,7 +356,7 @@ export function SearchBar({
                       }}
                     >
                       <Icon name="close" />
-                    </IconButton>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -303,10 +364,6 @@ export function SearchBar({
           ) : null}
         </div>
       </div>
-
-      <Button className="search-bar__action" variant="primary" type="submit" disabled={disabled}>
-        搜索
-      </Button>
     </form>
   );
 }

@@ -57,6 +57,8 @@ export interface Post {
   tags: PostTag[];
   createdAt: number;
   source?: string;
+  /** 07 DR-144：moebooru 的 `author` 字段（上传者用户名）；缺省或为空时不写入 */
+  uploader?: string;
 }
 
 /** page 与 id: 游标二选一；两者都不传时取第 1 页 */

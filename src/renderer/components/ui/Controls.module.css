@@ -1,5 +1,6 @@
 .button,
 .select {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -16,7 +17,17 @@
   transition:
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out),
-    scale var(--motion-fast) var(--ease-out);
+    transform 220ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+.select {
+  overflow: hidden;
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 .button:hover:not(:disabled),
 .select:hover:not(:disabled) {
@@ -28,9 +39,22 @@
 .button.danger:hover:not(:disabled) {
   background-color: var(--danger);
 }
-.button:active:not(:disabled),
-.select:active:not(:disabled) {
-  scale: 0.96;
+.button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.select:active:not(:disabled) .selectContent,
+.select:active:not(:disabled) .chevron {
+  transform: scale(0.96);
+}
+.ripple {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  animation: buttonRipple 440ms cubic-bezier(0.18, 0.72, 0.25, 1) forwards;
 }
 .button:focus-visible,
 .select:focus-visible {
@@ -78,18 +102,46 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
+  animation: buttonSpin 720ms linear infinite;
 }
 .select {
   width: 100%;
+  height: var(--control-height-md, 34px);
   justify-content: space-between;
+  font-size: var(--text-sm, 13px);
   text-align: left;
   font-variant-numeric: tabular-nums;
+}
+.selectContent {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  transition: transform 200ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+.selectDot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--dot-color, var(--primary-text));
+  transition: transform 240ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+.select:hover:not(:disabled) .selectDot {
+  transform: scale(1.22);
+}
+.select[data-swapped='true'] .selectDot {
+  animation: dotPop 320ms cubic-bezier(0.26, 1.32, 0.44, 1);
 }
 .selectLabel {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.select[data-swapped='true'] .selectLabel {
+  animation: selectLabelIn 220ms cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 .formValue {
   position: absolute;
@@ -100,21 +152,61 @@
   white-space: nowrap;
 }
 .chevron {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
   color: var(--text-secondary, #9298a6);
+  transition:
+    transform 260ms cubic-bezier(0.26, 1.24, 0.44, 1),
+    color var(--motion-fast) ease-out;
+}
+.chevron svg {
+  width: 15px;
+  height: 15px;
+}
+.select:hover:not(:disabled):not([aria-expanded='true']) .chevron {
+  transform: translateY(1.5px);
+}
+.select[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
 }
 .popover,
 .selectPopover {
   position: fixed;
   z-index: 150;
-  min-width: 180px;
-  max-width: min(360px, calc(100vw - 16px));
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
   max-height: min(360px, calc(100vh - 16px));
-  overflow: auto;
-  padding: var(--space-1, 4px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(110, 128, 160, 0.34) transparent;
+  padding: 5px;
   border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.72));
-  border-radius: var(--control-radius, 12px);
-  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.82));
-  box-shadow: var(--glass-shadow, 0 10px 30px rgba(76, 84, 110, 0.14));
+  border-radius: 14px;
+  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.9));
+  box-shadow: 0 8px 24px rgba(32, 46, 72, 0.12);
+  transform-origin: top left;
+  animation: popoverEnter 180ms cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+.popover::-webkit-scrollbar,
+.selectPopover::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.popover::-webkit-scrollbar-track,
+.selectPopover::-webkit-scrollbar-track {
+  margin-block: 6px;
+  background: transparent;
+}
+.popover::-webkit-scrollbar-thumb,
+.selectPopover::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(110, 128, 160, 0.32);
+}
+.popover::-webkit-scrollbar-thumb:hover,
+.selectPopover::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 128, 160, 0.52);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .button,
@@ -142,43 +234,90 @@
   }
 }
 .selectPopover {
-  padding: 0 var(--space-1, 4px);
-  scroll-snap-type: y mandatory;
-}
-.option {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 5px;
+}
+.option {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--control-radius-sm, 9px);
+  padding: 7px 10px;
+  border-radius: 10px;
   color: var(--text-primary, #252936);
   cursor: pointer;
+  font-size: var(--text-sm, 13px);
   font-variant-numeric: tabular-nums;
-  scroll-snap-align: start;
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out,
+    transform 180ms cubic-bezier(0.24, 1.15, 0.42, 1);
+}
+.optionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.optionMain {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: transform 160ms ease-out;
+}
+.optionCheck {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--primary-text, #2a6f9f);
+  animation: checkPop 220ms cubic-bezier(0.26, 1.32, 0.44, 1);
+}
+.optionCheck svg {
+  width: 14px;
+  height: 14px;
 }
 .option small {
   color: var(--text-secondary, #9298a6);
+  font-size: var(--text-xs, 11px);
+  line-height: 1.4;
 }
-.option[data-active='true'] {
-  background: var(--primary-weak, rgba(185, 221, 255, 0.32));
+.option[aria-selected='true'] {
+  background: var(--primary-weak, rgba(185, 221, 255, 0.28));
+  color: var(--primary-text, #2a6f9f);
+  font-weight: 600;
+}
+.option[data-active='true']:not([data-disabled='true']) {
+  background: var(--primary-weak, rgba(185, 221, 255, 0.36));
+}
+.option[aria-selected='true'][data-active='true']:not([data-disabled='true']) {
+  background: rgba(185, 221, 255, 0.5);
+}
+.option[data-active='true']:not([data-disabled='true']) .optionMain {
+  transform: translateX(2px);
 }
 .option[data-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass'])
-  :is(.button.secondary, .select) {
+:global(html[data-theme='light'][data-visual-style='sky-glass']) :is(.button.secondary, .select) {
   border-color: transparent;
   background: var(--sky-control-fill);
   color: var(--toolbar-control-ink, var(--text-primary));
   text-shadow: var(--toolbar-control-text-shadow, none);
+  box-shadow: none;
   backdrop-filter: none;
 }
 
 :global(html[data-theme='light'][data-visual-style='sky-glass'])
-  :is(.button.secondary, .select):hover:not(:disabled) {
+  :is(.button.secondary, .select):hover:not(:disabled),
+:global(html[data-theme='light'][data-visual-style='sky-glass'])
+  .select[aria-expanded='true']:not(:disabled) {
   background-color: var(--sky-control-hover);
 }
 
@@ -194,21 +333,120 @@
   :is(.button, .select):focus-visible {
   outline-color: var(--toolbar-control-focus, var(--focus-ring));
 }
-@media (prefers-reduced-motion: reduce) {
-  .button,
-  .select {
-    transition: none;
+@keyframes buttonRipple {
+  0% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(4.8);
+  }
+}
+
+@keyframes buttonSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes popoverEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dotPop {
+  0% {
+    transform: scale(0.6);
+  }
+  55% {
+    transform: scale(1.38);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes selectLabelIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button:active:not(:disabled),
-  .select:active:not(:disabled) {
-    scale: none;
+  :global(:root[data-motion='system']) .button,
+  :global(:root[data-motion='system']) .select,
+  :global(:root[data-motion='system']) .selectContent,
+  :global(:root[data-motion='system']) .selectDot,
+  :global(:root[data-motion='system']) .selectLabel,
+  :global(:root[data-motion='system']) .chevron,
+  :global(:root[data-motion='system']) .popover,
+  :global(:root[data-motion='system']) .selectPopover,
+  :global(:root[data-motion='system']) .option,
+  :global(:root[data-motion='system']) .optionMain,
+  :global(:root[data-motion='system']) .optionCheck,
+  :global(:root[data-motion='system']) .ripple,
+  :global(:root[data-motion='system']) .spinner {
+    transition: none;
+    animation: none;
   }
+
+  :global(:root[data-motion='system']) .button:active:not(:disabled),
+  :global(:root[data-motion='system']) .select:active:not(:disabled) .selectContent,
+  :global(:root[data-motion='system']) .select:active:not(:disabled) .chevron,
+  :global(:root[data-motion='system']) .select:hover:not(:disabled) .selectDot,
+  :global(:root[data-motion='system']) .select:hover:not(:disabled) .chevron {
+    transform: none;
+  }
+}
+
+:global(:root[data-motion='reduced']) .button,
+:global(:root[data-motion='reduced']) .select,
+:global(:root[data-motion='reduced']) .selectContent,
+:global(:root[data-motion='reduced']) .selectDot,
+:global(:root[data-motion='reduced']) .selectLabel,
+:global(:root[data-motion='reduced']) .chevron,
+:global(:root[data-motion='reduced']) .popover,
+:global(:root[data-motion='reduced']) .selectPopover,
+:global(:root[data-motion='reduced']) .option,
+:global(:root[data-motion='reduced']) .optionMain,
+:global(:root[data-motion='reduced']) .optionCheck,
+:global(:root[data-motion='reduced']) .ripple,
+:global(:root[data-motion='reduced']) .spinner {
+  transition: none;
+  animation: none;
 }
 
 :global(:root[data-motion='reduced']) .button:active:not(:disabled),
-:global(:root[data-motion='reduced']) .select:active:not(:disabled) {
-  scale: none;
+:global(:root[data-motion='reduced']) .select:active:not(:disabled) .selectContent,
+:global(:root[data-motion='reduced']) .select:active:not(:disabled) .chevron,
+:global(:root[data-motion='reduced']) .select:hover:not(:disabled) .selectDot,
+:global(:root[data-motion='reduced']) .select:hover:not(:disabled) .chevron {
+  transform: none;
 }

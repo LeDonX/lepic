@@ -24,6 +24,23 @@ const fakeClient = (body: string): { client: HttpClient; paths: string[] } => {
   };
 };
 
+/** DR-144：热门会用 id 列表补取标签类型，需要按路径返回不同响应 */
+const fakeClientByPath = (
+  respond: (path: string) => string
+): { client: HttpClient; paths: string[] } => {
+  const paths: string[] = [];
+  return {
+    paths,
+    client: {
+      site: 'yande',
+      request: async (path) => {
+        paths.push(path);
+        return { ok: true, data: { status: 200, body: respond(path) } };
+      }
+    }
+  };
+};
+
 /** 构造合法的 moebooru 原始条目，便于覆盖 fixtures 之外的字段组合 */
 const rawPost = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: 1,
@@ -50,7 +67,7 @@ describe('moebooru 适配器归一化', () => {
 
     const page = await adapter.search(parseQuery('rating:safe'));
 
-    expect(paths).toEqual(['/post.json?tags=rating%3Asafe&limit=100&page=1']);
+    expect(paths).toEqual(['/post.json?tags=rating%3Asafe&limit=100&page=1&api_version=2&include_tags=1']);
     expect(page.posts).toHaveLength(2);
     expect(page.posts[0]).toMatchObject({
       site: 'yande',
@@ -61,7 +78,8 @@ describe('moebooru 适配器归一化', () => {
       width: 3000,
       height: 3950,
       fileSize: 917952,
-      score: 1
+      score: 1,
+      uploader: 'blooregardo'
     });
     expect(page.posts[0]?.tags.map((tag) => tag.name)).toEqual([
       'koh_(minagi_kou)',
@@ -137,6 +155,41 @@ describe('moebooru 适配器归一化', () => {
   });
 });
 
+describe('moebooru 适配器作者与上传者（DR-144）', () => {
+  it('api_version=2 的 tags 类型表可识别 artist，author 写入 uploader', async () => {
+    const { client } = fakeClient(readFixture('posts-safe-v2.json'));
+    const adapter = createMoebooruAdapter({ site: 'yande', client });
+
+    const page = await adapter.search(parseQuery('rating:safe'));
+
+    expect(page.posts[0]).toMatchObject({ uploader: 'himeno_nanako' });
+    expect(page.posts[0]?.tags.find((tag) => tag.name === 'anmi')?.type).toBe('artist');
+    expect(page.posts[0]?.tags.find((tag) => tag.name === 'corset')?.type).toBe('general');
+  });
+
+  it('旧版数组响应没有类型表时全部按 general，author 仍写入 uploader', async () => {
+    const body = JSON.stringify([rawPost({ tags: 'hatsune_miku smile', author: 'someone' })]);
+    const adapter = createMoebooruAdapter({ site: 'yande', client: fakeClient(body).client });
+
+    const page = await adapter.search(parseQuery(''));
+
+    expect(page.posts[0]).toMatchObject({ uploader: 'someone' });
+    expect(page.posts[0]?.tags.map((tag) => tag.type)).toEqual(['general', 'general']);
+  });
+
+  it('author 为 null 或空白时不写入 uploader', async () => {
+    const body = JSON.stringify([
+      rawPost({ id: 1, author: null }),
+      rawPost({ id: 2, author: '   ' })
+    ]);
+    const adapter = createMoebooruAdapter({ site: 'yande', client: fakeClient(body).client });
+
+    const page = await adapter.search(parseQuery(''));
+
+    expect(page.posts.map((post) => post.uploader)).toEqual([undefined, undefined]);
+  });
+});
+
 describe('moebooru 适配器分页', () => {
   it('page 游标生成 page 参数', async () => {
     const { client, paths } = fakeClient(readFixture('posts-safe.json'));
@@ -144,7 +197,9 @@ describe('moebooru 适配器分页', () => {
 
     const page = await adapter.search(parseQuery('hatsune -miku'), { page: 2 });
 
-    expect(paths).toEqual(['/post.json?tags=hatsune%20-miku&limit=100&page=2']);
+    expect(paths).toEqual([
+      '/post.json?tags=hatsune%20-miku&limit=100&page=2&api_version=2&include_tags=1'
+    ]);
     expect(page.page).toBe(2);
   });
 
@@ -154,7 +209,9 @@ describe('moebooru 适配器分页', () => {
 
     const page = await adapter.search(parseQuery('rating:safe'), { lastId: 1271988 });
 
-    expect(paths).toEqual(['/post.json?tags=rating%3Asafe%20id%3A1271988&limit=100']);
+    expect(paths).toEqual([
+      '/post.json?tags=rating%3Asafe%20id%3A1271988&limit=100&api_version=2&include_tags=1'
+    ]);
     expect(page.page).toBe(1);
     expect(page.lastId).toBe(1271988);
   });
@@ -165,7 +222,9 @@ describe('moebooru 适配器分页', () => {
 
     const page = await adapter.search(parseQuery('id:1271989'));
 
-    expect(paths).toEqual(['/post.json?tags=id%3A1271989&limit=100&page=1']);
+    expect(paths).toEqual([
+      '/post.json?tags=id%3A1271989&limit=100&page=1&api_version=2&include_tags=1'
+    ]);
     expect(page.posts.map((post) => post.id)).toEqual([1271989]);
   });
 });
@@ -177,7 +236,13 @@ describe('moebooru 适配器榜单（DR-041）', () => {
 
     const page = await adapter.rankings({ kind: 'popular' });
 
-    expect(paths).toEqual(['/post/popular_recent.json?period=1d']);
+    expect(paths).toHaveLength(2);
+    expect(paths[0]).toBe('/post/popular_recent.json?period=1d');
+    expect(paths[1]).toMatch(
+      /^\/post\.json\?tags=id%3A1271732%2C.*&limit=100&page=1&api_version=2&include_tags=1$/
+    );
+    // DR-144：id 列表只能有一个 `id:` 前缀，重复前缀会只命中第一条
+    expect(paths[1]).not.toContain('%2Cid%3A');
     expect(page.posts).toHaveLength(40);
     expect(page.posts[0]).toMatchObject({ site: 'yande', id: 1271732 });
     expect(page.lastId).toBe(1271210);
@@ -190,8 +255,29 @@ describe('moebooru 适配器榜单（DR-041）', () => {
 
     const page = await adapter.rankings({ kind: 'popular' }, { page: 2 });
 
-    expect(paths).toEqual(['/post/popular_recent.json?period=1d']);
+    expect(paths[0]).toBe('/post/popular_recent.json?period=1d');
     expect(page.page).toBe(1);
+  });
+
+  it('热门按 id 列表补取标签类型（DR-144）', async () => {
+    const list = JSON.stringify([rawPost({ id: 1, tags: 'anmi smile', author: 'someone' })]);
+    const envelope = JSON.stringify({
+      posts: [],
+      tags: { anmi: 'artist', smile: 'general' }
+    });
+    const { client, paths } = fakeClientByPath((path) =>
+      path.startsWith('/post/popular_recent') ? list : envelope
+    );
+    const adapter = createMoebooruAdapter({ site: 'yande', client });
+
+    const page = await adapter.rankings({ kind: 'popular' });
+
+    expect(page.posts[0]).toMatchObject({ uploader: 'someone' });
+    expect(page.posts[0]?.tags).toEqual([
+      { name: 'anmi', type: 'artist' },
+      { name: 'smile', type: 'general' }
+    ]);
+    expect(paths[1]).toContain('/post.json?tags=id%3A1');
   });
 
   it('日榜按 date: 单日 + order:score 请求并携带 page（DR-092）', async () => {
@@ -204,7 +290,7 @@ describe('moebooru 适配器榜单（DR-041）', () => {
     );
 
     expect(paths).toEqual([
-      '/post.json?tags=date%3A2026-11-04%20order%3Ascore&limit=100&page=2'
+      '/post.json?tags=date%3A2026-11-04%20order%3Ascore&limit=100&page=2&api_version=2&include_tags=1'
     ]);
     expect(page.page).toBe(2);
   });
@@ -220,8 +306,8 @@ describe('moebooru 适配器榜单（DR-041）', () => {
     await adapter.rankings({ kind: 'month', date: { year: 2026, month: 10, day: 4 } });
 
     expect(paths).toEqual([
-      '/post.json?tags=date%3A2026-10-26..2026-11-01%20order%3Ascore&limit=100&page=1',
-      '/post.json?tags=date%3A2026-10-01..2026-10-31%20order%3Ascore&limit=100&page=1'
+      '/post.json?tags=date%3A2026-10-26..2026-11-01%20order%3Ascore&limit=100&page=1&api_version=2&include_tags=1',
+      '/post.json?tags=date%3A2026-10-01..2026-10-31%20order%3Ascore&limit=100&page=1&api_version=2&include_tags=1'
     ]);
   });
 });

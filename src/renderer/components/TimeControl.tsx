@@ -1,17 +1,19 @@
 import {
+  dateFromIsoWeek,
   formatRankingDateInput,
+  isoWeekOf,
+  isoWeeksInYear,
   parseRankingDateInput,
   type RankingDate,
   type RankingPeriod,
   shiftRankingDate,
-  todayRankingDate,
-  weekRangeOf
+  todayRankingDate
 } from '@shared/rankings';
 import type { ReactElement } from 'react';
 
 import styles from './TimeControl.module.css';
 import { DatePicker } from './ui/DatePicker';
-import { Select } from './ui/Select';
+import { Select, type SelectOption } from './ui/Select';
 
 export interface TimeControlProps {
   period: RankingPeriod;
@@ -22,43 +24,73 @@ export interface TimeControlProps {
 
 const MIN_YEAR = 2005;
 
-/** 02 §2.1 / §4：周榜为固定整周区间（周一—周日），用单个下拉选择，范围覆盖到 2005 年 */
-function buildWeekOptions(today: RankingDate): { value: string; label: string }[] {
-  const currentMonday = weekRangeOf(today).from;
-  const options: { value: string; label: string }[] = [];
-  for (let from = currentMonday; from.year >= MIN_YEAR; from = shiftRankingDate(from, -7)) {
-    const to = shiftRankingDate(from, 6);
-    options.push({
-      value: formatRankingDateInput(from),
-      label: `${formatRankingDateInput(from)} — ${formatRankingDateInput(to)}`
-    });
+/** 计算指定 ISO 年份可选的最大周数（当前年不超过本周） */
+function maxIsoWeekForYear(year: number, currentIso: { year: number; week: number }): number {
+  const totalWeeks = isoWeeksInYear(year);
+  return year === currentIso.year ? Math.min(currentIso.week, totalWeeks) : totalWeeks;
+}
+
+/** 02 §2.1 / §4：周榜按 ISO 年 + 周选择，每项对应固定周一至周日区间 */
+function buildWeekOptions(
+  year: number,
+  currentIso: { year: number; week: number }
+): SelectOption[] {
+  const maxWeek = maxIsoWeekForYear(year, currentIso);
+  const options: SelectOption[] = [];
+  for (let week = maxWeek; week >= 1; week -= 1) {
+    options.push({ value: String(week), label: `第 ${week} 周` });
   }
   return options;
 }
 
-/** 02 §2.1 / §4：时间控件常显；日=日期，周=固定整周区间，月=年 + 月 */
+/** 02 §2.1 / §4：时间控件常显；日=日期，周=年 + 周，月=年 + 月 */
 export function TimeControl({ period, disabled, onChange }: TimeControlProps): ReactElement {
   const today = todayRankingDate();
   const maxDate = formatRankingDateInput(today);
 
   if (period.kind === 'week') {
+    const currentIso = isoWeekOf(today);
+    const selectedIso = isoWeekOf(period.range.from);
+    const maxYear = Math.max(currentIso.year, selectedIso.year);
+    const years: number[] = [];
+    for (let value = maxYear; value >= MIN_YEAR; value -= 1) years.push(value);
+
+    const applyWeekYear = (value: string): void => {
+      const nextYear = Number(value);
+      if (!Number.isInteger(nextYear)) return;
+      const maxWeek = maxIsoWeekForYear(nextYear, currentIso);
+      const nextWeek = Math.min(selectedIso.week, maxWeek);
+      const from = dateFromIsoWeek(nextYear, nextWeek);
+      onChange({ kind: 'week', range: { from, to: shiftRankingDate(from, 6) } });
+    };
+
     const applyWeek = (value: string): void => {
-      const from = parseRankingDateInput(value);
-      if (from === null) return;
-      // 整周固定为周一开始、周日结束
+      const nextWeek = Number(value);
+      if (!Number.isInteger(nextWeek)) return;
+      const from = dateFromIsoWeek(selectedIso.year, nextWeek);
       onChange({ kind: 'week', range: { from, to: shiftRankingDate(from, 6) } });
     };
 
     return (
       <div className={styles.root} role="group" aria-label="榜单时间范围">
-        <Select
-          className={styles.field}
-          aria-label="榜单周范围"
-          value={formatRankingDateInput(period.range.from)}
-          options={buildWeekOptions(today)}
-          disabled={disabled}
-          onValueChange={applyWeek}
-        />
+        <div key="week" className={styles.slot}>
+          <Select
+            className={styles.field}
+            aria-label="榜单年份"
+            value={String(selectedIso.year)}
+            options={years.map((value) => ({ value: String(value), label: `${value} 年` }))}
+            disabled={disabled}
+            onValueChange={applyWeekYear}
+          />
+          <Select
+            className={styles.field}
+            aria-label="榜单周数"
+            value={String(selectedIso.week)}
+            options={buildWeekOptions(selectedIso.year, currentIso)}
+            disabled={disabled}
+            onValueChange={applyWeek}
+          />
+        </div>
       </div>
     );
   }
@@ -66,7 +98,7 @@ export function TimeControl({ period, disabled, onChange }: TimeControlProps): R
   if (period.kind === 'month') {
     const { year, month } = period.date;
     const years: number[] = [];
-    for (let value = MIN_YEAR; value <= today.year; value += 1) years.push(value);
+    for (let value = today.year; value >= MIN_YEAR; value -= 1) years.push(value);
     const applyYear = (value: string): void => {
       const nextYear = Number(value);
       if (!Number.isInteger(nextYear)) return;
@@ -80,25 +112,27 @@ export function TimeControl({ period, disabled, onChange }: TimeControlProps): R
 
     return (
       <div className={styles.root} role="group" aria-label="榜单月份">
-        <Select
-          className={styles.field}
-          aria-label="榜单年份"
-          value={String(year)}
-          options={years.map((value) => ({ value: String(value), label: `${value} 年` }))}
-          disabled={disabled}
-          onValueChange={applyYear}
-        />
-        <Select
-          className={styles.field}
-          aria-label="榜单月份"
-          value={String(month)}
-          options={Array.from({ length: 12 }, (_, index) => ({
-            value: String(index + 1),
-            label: `${index + 1} 月`
-          }))}
-          disabled={disabled}
-          onValueChange={applyMonth}
-        />
+        <div key="month" className={styles.slot}>
+          <Select
+            className={styles.field}
+            aria-label="榜单年份"
+            value={String(year)}
+            options={years.map((value) => ({ value: String(value), label: `${value} 年` }))}
+            disabled={disabled}
+            onValueChange={applyYear}
+          />
+          <Select
+            className={styles.field}
+            aria-label="榜单月份"
+            value={String(month)}
+            options={Array.from({ length: 12 }, (_, index) => ({
+              value: String(index + 1),
+              label: `${index + 1} 月`
+            }))}
+            disabled={disabled}
+            onValueChange={applyMonth}
+          />
+        </div>
       </div>
     );
   }
@@ -113,14 +147,16 @@ export function TimeControl({ period, disabled, onChange }: TimeControlProps): R
 
   return (
     <div className={styles.root} role="group" aria-label="榜单日期">
-      <DatePicker
-        className={styles.field}
-        aria-label="榜单日期"
-        value={formatRankingDateInput(date)}
-        max={maxDate}
-        disabled={disabled}
-        onValueChange={applyDate}
-      />
+      <div key="day" className={styles.slot}>
+        <DatePicker
+          className={styles.field}
+          aria-label="榜单日期"
+          value={formatRankingDateInput(date)}
+          max={maxDate}
+          disabled={disabled}
+          onValueChange={applyDate}
+        />
+      </div>
     </div>
   );
 }

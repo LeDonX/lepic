@@ -3,11 +3,13 @@ import type { ParsedQuery } from '@main/sites/query';
 import type { SiteId } from '@shared/constants';
 import { AppErrorException, createAppError } from '@shared/errors';
 import {
+  isTagType,
   type Post,
   type PostPage,
   type Rating,
   type SearchCursor,
   type TagSuggestion,
+  type TagType,
   tagTypeFromCode
 } from '@shared/models';
 import { buildRankingPath, type RankingPeriod, rankingSupportsPaging } from '@shared/rankings';
@@ -43,12 +45,27 @@ const RawPostSchema = z.object({
   file_size: z.number(),
   created_at: z.number(),
   status: z.string(),
-  source: z.string().nullish()
+  source: z.string().nullish(),
+  /** 07 DR-144：上传者用户名，站点可能返回 null */
+  author: z.string().nullish()
 });
 
 type RawPost = z.infer<typeof RawPostSchema>;
 
 const PostsSchema = z.array(RawPostSchema);
+
+/** 07 DR-144：`api_version=2&include_tags=1` 时响应为 { posts, tags }，tags 是本页标签名→类型 */
+const PostsEnvelopeSchema = z.object({
+  posts: PostsSchema,
+  tags: z.record(z.string()).nullish()
+});
+
+interface ParsedPosts {
+  posts: RawPost[];
+  tagTypes: Map<string, TagType>;
+  /** 响应是否为新版包裹结构；false 表示站点不支持 api_version=2 */
+  version2: boolean;
+}
 
 /** 06 §4：只声明联想展示需要的字段，`type` 为整数 */
 const RawTagSchema = z.object({
@@ -71,12 +88,31 @@ function parseJson(body: string): unknown {
   }
 }
 
-const parseBody = (body: string): RawPost[] => {
-  const parsed = PostsSchema.safeParse(parseJson(body));
-  if (!parsed.success) {
-    throw parseError(parsed.error.issues.map((issue) => issue.message).join('; '));
+/** 07 DR-144：把响应里的标签类型表转为 Map，未知类型按 general 处理（06 §4） */
+function toTagTypeMap(raw: Record<string, string> | null | undefined): Map<string, TagType> {
+  const map = new Map<string, TagType>();
+  if (raw === null || raw === undefined) return map;
+  for (const [name, type] of Object.entries(raw)) {
+    map.set(name, isTagType(type) ? type : 'general');
   }
-  return parsed.data;
+  return map;
+}
+
+const parseBody = (body: string): ParsedPosts => {
+  const json = parseJson(body);
+  const envelope = PostsEnvelopeSchema.safeParse(json);
+  if (envelope.success) {
+    return {
+      posts: envelope.data.posts,
+      tagTypes: toTagTypeMap(envelope.data.tags),
+      version2: true
+    };
+  }
+
+  const list = PostsSchema.safeParse(json);
+  if (list.success) return { posts: list.data, tagTypes: new Map(), version2: false };
+
+  throw parseError(list.error.issues.map((issue) => issue.message).join('; '));
 };
 
 const parseTagBody = (body: string): z.infer<typeof RawTagSchema>[] => {
@@ -87,7 +123,11 @@ const parseTagBody = (body: string): z.infer<typeof RawTagSchema>[] => {
   return parsed.data;
 };
 
-const normalizePost = (raw: RawPost, site: SiteId): Post => {
+const normalizePost = (
+  raw: RawPost,
+  site: SiteId,
+  tagTypes: ReadonlyMap<string, TagType>
+): Post => {
   // 06 §3 归一化规则 1：rating 单字符映射为全称
   const rating = RATING_MAP[raw.rating];
   if (rating === undefined) throw parseError(`post ${raw.id} 的 rating 未知：${raw.rating}`);
@@ -106,15 +146,18 @@ const normalizePost = (raw: RawPost, site: SiteId): Post => {
     fileSize: raw.file_size,
     rating,
     score: raw.score,
-    // tag 类型需 /tag.json 补充；当前没有缓存时按 general 处理（03 §5.2）
+    // 07 DR-144：api_version=2 的 tags 表提供类型；旧通道没有类型时按 general 处理（03 §5.2）
     tags: raw.tags
       .split(/\s+/)
       .filter((name) => name !== '')
-      .map((name) => ({ name, type: 'general' })),
+      .map((name) => ({ name, type: tagTypes.get(name) ?? 'general' })),
     // 06 §3 归一化规则 2：created_at 为 epoch 秒，×1000 得到毫秒
     createdAt: raw.created_at * 1000
   };
   if (typeof raw.source === 'string') post.source = raw.source;
+  // 07 DR-144：author 是上传者用户名，空串与 null 都不写入
+  const uploader = raw.author?.trim();
+  if (uploader !== undefined && uploader !== '') post.uploader = uploader;
   return post;
 };
 
@@ -126,6 +169,9 @@ export function buildTags(query: ParsedQuery, cursor?: SearchCursor): string {
   const cursorTag = cursor !== undefined && 'lastId' in cursor ? `id:${cursor.lastId}` : '';
   return [query.raw, cursorTag].filter((part) => part !== '').join(' ');
 }
+
+/** 07 DR-144：请求新版响应以附带本页 tag 类型表 */
+const TAG_TYPES_QUERY = 'api_version=2&include_tags=1';
 
 export function buildSearchPath(
   query: ParsedQuery,
@@ -140,6 +186,7 @@ export function buildSearchPath(
   if (cursor === undefined || 'page' in cursor) {
     params.push(`page=${cursor === undefined ? 1 : cursor.page}`);
   }
+  params.push(TAG_TYPES_QUERY);
   return `/post.json?${params.join('&')}`;
 }
 
@@ -170,6 +217,39 @@ export function createMoebooruAdapter(options: MoebooruAdapterOptions): Moebooru
   const { site, client } = options;
   const baseUrl = options.baseUrl ?? siteBaseUrl(site);
   const limit = options.pageLimit ?? MOEBOORU_PAGE_LIMIT;
+  /** 07 DR-144：站点不支持 api_version=2 时记住结果，避免每次热门都多发一次请求 */
+  let tagTypesSupported: boolean | null = null;
+
+  /**
+   * 07 DR-144：`popular_recent.json` 不认 api_version=2，用 id 列表再取一次标签类型；
+   * 失败时静默降级（上传者仍可用，画师按无类型处理）。
+   */
+  const loadTagTypesByIds = async (ids: number[]): Promise<Map<string, TagType>> => {
+    if (ids.length === 0 || tagTypesSupported === false) return new Map();
+    // 07 DR-144：多个 id 必须写成 `id:a,b,c`（只保留一个 id: 前缀）+ 逗号并集；
+    // 重复写 `id:a,id:b` 会被解析成 AND，只命中第一条（2026-12-09 实测）
+    const tags = `id:${ids.join(',')}`;
+    const path = `/post.json?tags=${encodeURIComponent(tags)}&limit=${limit}&page=1&${TAG_TYPES_QUERY}`;
+    const result = await client.request(path);
+    if (!result.ok) return new Map();
+
+    let parsed: ParsedPosts;
+    try {
+      parsed = parseBody(result.data.body);
+    } catch {
+      return new Map();
+    }
+    tagTypesSupported = parsed.version2;
+    return parsed.tagTypes;
+  };
+
+  const toPage = (raw: RawPost[], tagTypes: ReadonlyMap<string, TagType>, page: number): PostPage => {
+    // 06 §3 归一化规则 3：非 active 条目丢弃
+    const posts = raw
+      .filter((item) => item.status === 'active')
+      .map((item) => normalizePost(item, site, tagTypes));
+    return { posts, page, lastId: posts[posts.length - 1]?.id ?? null };
+  };
 
   return {
     id: site,
@@ -179,25 +259,29 @@ export function createMoebooruAdapter(options: MoebooruAdapterOptions): Moebooru
       const result = await client.request(buildSearchPath(query, cursor, limit));
       if (!result.ok) throw new AppErrorException(result.error);
 
-      const posts = parseBody(result.data.body)
-        // 06 §3 归一化规则 3：非 active 条目丢弃
-        .filter((raw) => raw.status === 'active')
-        .map((raw) => normalizePost(raw, site));
-
-      return { posts, page, lastId: posts[posts.length - 1]?.id ?? null };
+      const parsed = parseBody(result.data.body);
+      tagTypesSupported = parsed.version2;
+      return toPage(parsed.posts, parsed.tagTypes, page);
     },
     async rankings(period, cursor) {
       // DR-041：热门忽略 page，只取第 1 页；期榜按 page 请求
       const requestedPage = cursor !== undefined && 'page' in cursor ? cursor.page : 1;
       const page = rankingSupportsPaging(period.kind) ? requestedPage : 1;
-      const result = await client.request(buildRankingPath(period, page, limit));
+      const path = buildRankingPath(period, page, limit);
+      const result = await client.request(
+        period.kind === 'popular' ? path : `${path}&${TAG_TYPES_QUERY}`
+      );
       if (!result.ok) throw new AppErrorException(result.error);
 
-      const posts = parseBody(result.data.body)
-        .filter((raw) => raw.status === 'active')
-        .map((raw) => normalizePost(raw, site));
+      const parsed = parseBody(result.data.body);
+      if (period.kind === 'popular') {
+        const ids = parsed.posts.filter((item) => item.status === 'active').map((item) => item.id);
+        const tagTypes = await loadTagTypesByIds(ids);
+        return toPage(parsed.posts, tagTypes, page);
+      }
 
-      return { posts, page, lastId: posts[posts.length - 1]?.id ?? null };
+      tagTypesSupported = parsed.version2;
+      return toPage(parsed.posts, parsed.tagTypes, page);
     },
     async suggestTags(prefix, limit = MOEBOORU_TAG_LIMIT) {
       const result = await client.request(buildTagSuggestPath(prefix, limit));
