@@ -17,6 +17,8 @@
 }
 
 .windowControls {
+  position: relative;
+  z-index: 40;
   display: flex;
   flex: none;
   align-items: center;

@@ -6,8 +6,8 @@ import {
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
-import type { PointerEvent, ReactElement, ReactNode } from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import type { CSSProperties, PointerEvent, ReactElement, ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import styles from './DetailOverlay.module.css';
 
@@ -18,6 +18,8 @@ export interface ZoomLayerProps {
   sampleSrc: string | null;
   /** 原图 blob URL；未就绪时为 null（DR-028） */
   originalSrc: string | null;
+  /** 目标图片尺寸（像素），用于首帧即按加载完成后的适配尺寸展示 */
+  contentSize?: ViewerSize;
   alt: string;
   transform: ViewerTransform;
   onTransformChange(next: ViewerTransform): void;
@@ -38,12 +40,13 @@ interface DragState {
  * 02 §5.2：图片区支持滚轮缩放（以鼠标为锚点）、拖动、双击复位。
  * 原生 wheel 监听必须 `passive: false` 才能阻止默认滚动。
  * DR-028：图片经 store 产出 blob URL 展示；唯一例外是 DR-105 的结果页缩略图，
- * 它复用网格已加载的 `previewUrl` 作为 sample 就绪前的占位。
+ * 它复用网格已加载的 `previewUrl` 作为 sample 就绪前的模糊占位（按最终尺寸展开）。
  */
 export function ZoomLayer({
   previewSrc,
   sampleSrc,
   originalSrc,
+  contentSize,
   alt,
   transform,
   onTransformChange,
@@ -53,25 +56,34 @@ export function ZoomLayer({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const [decodedSrc, setDecodedSrc] = useState<string | null>(null);
 
-  // 只渲染一张图：sample 就绪后替换缩略图占位，原图就绪后替换 sample，避免多图叠加
-  const src = originalSrc ?? sampleSrc ?? previewSrc;
+  const activeSrc = originalSrc ?? sampleSrc;
+  const activeReady = activeSrc !== null && decodedSrc === activeSrc;
   const zoomed = transform.zoom > 1;
+  const hasSizedAspect =
+    contentSize !== undefined && contentSize.width > 0 && contentSize.height > 0;
+  const frameStyle = hasSizedAspect
+    ? ({ '--image-aspect': String(contentSize.width / contentSize.height) } as CSSProperties)
+    : undefined;
 
   /** 读取预览区尺寸与图片 100% 时的 contain 展示尺寸，用于拖拽边界 */
   const measureBounds = useCallback((): { content: ViewerSize; viewport: ViewerSize } | null => {
     const canvas = containerRef.current;
+    if (canvas === null) return null;
     const image = imageRef.current;
-    if (canvas === null || image === null) return null;
-    if (image.naturalWidth <= 0 || image.naturalHeight <= 0) return null;
+    const sourceSize =
+      contentSize !== undefined && contentSize.width > 0 && contentSize.height > 0
+        ? contentSize
+        : image !== null && image.naturalWidth > 0 && image.naturalHeight > 0
+          ? { width: image.naturalWidth, height: image.naturalHeight }
+          : null;
+    if (sourceSize === null) return null;
 
     const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
-    const content = fitContentSize(
-      { width: image.naturalWidth, height: image.naturalHeight },
-      viewport
-    );
+    const content = fitContentSize(sourceSize, viewport);
     return { content, viewport };
-  }, []);
+  }, [contentSize]);
 
   const clampTransform = useCallback(
     (next: ViewerTransform): ViewerTransform => {
@@ -86,7 +98,7 @@ export function ZoomLayer({
   useEffect(() => {
     const clamped = clampTransform(transform);
     if (clamped !== transform) onTransformChange(clamped);
-  }, [clampTransform, onTransformChange, src, transform]);
+  }, [activeSrc, clampTransform, onTransformChange, previewSrc, transform]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -161,15 +173,37 @@ export function ZoomLayer({
           transform: `translate(${transform.offsetX}px, ${transform.offsetY}px) scale(${transform.zoom})`
         }}
       >
-        {src !== null ? (
-          <img
-            ref={imageRef}
-            className={styles.image}
-            src={src}
-            alt={alt}
-            draggable={false}
-          />
-        ) : null}
+        <div
+          className={styles.imageFrame}
+          data-sized={hasSizedAspect ? 'true' : 'false'}
+          style={frameStyle}
+        >
+          {previewSrc === null && !activeReady ? <div className={styles.imageEmpty} /> : null}
+          {activeSrc !== null ? (
+            <img
+              key={activeSrc}
+              ref={imageRef}
+              className={styles.image}
+              data-pending={previewSrc !== null && !activeReady ? 'true' : undefined}
+              src={activeSrc}
+              alt={alt}
+              draggable={false}
+              onLoad={() => setDecodedSrc(activeSrc)}
+              onError={() => setDecodedSrc(activeSrc)}
+            />
+          ) : null}
+          {previewSrc !== null ? (
+            <img
+              key={previewSrc}
+              className={styles.imagePlaceholder}
+              data-fading={activeReady ? 'true' : undefined}
+              src={previewSrc}
+              alt={activeSrc === null ? alt : ''}
+              aria-hidden={activeSrc !== null ? true : undefined}
+              draggable={false}
+            />
+          ) : null}
+        </div>
       </div>
       {children}
     </div>

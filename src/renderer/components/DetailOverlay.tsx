@@ -17,7 +17,9 @@ import {
 } from '@shared/viewer';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
+import { DETAIL_PORTAL_ID } from './AppShell';
 import { inkFrames } from './detail-transition';
 import { DetailInfoPanel } from './DetailInfoPanel';
 import styles from './DetailOverlay.module.css';
@@ -104,24 +106,35 @@ export function DetailOverlay({
     postId: number;
     taskId: string;
   } | null>(null);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const animationRef = useRef<Animation | null>(null);
+  const backdropAnimationRef = useRef<Animation | null>(null);
   const closingRef = useRef(false);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
+    const backdrop = backdropRef.current;
     const frames = inkFrames(dialog, source);
     if (frames !== null) {
       animationRef.current = dialog.animate(frames, {
         duration: 420,
         easing: 'cubic-bezier(.2,.65,.3,1)'
       });
+      if (backdrop !== null) {
+        backdropAnimationRef.current = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 360,
+          easing: 'cubic-bezier(.2,.65,.3,1)'
+        });
+      }
     }
     dialog.focus({ preventScroll: true });
     return () => {
       animationRef.current?.cancel();
       animationRef.current = null;
+      backdropAnimationRef.current?.cancel();
+      backdropAnimationRef.current = null;
     };
   }, [source]);
 
@@ -137,20 +150,40 @@ export function DetailOverlay({
     const frames = inkFrames(dialog, source);
     if (frames === null) return finish();
 
+    const backdrop = backdropRef.current;
     const style = getComputedStyle(dialog);
     const clipPath = style.clipPath;
     const opacity = style.opacity;
     animationRef.current?.cancel();
-    const [start, ...remaining] = frames;
+    const [start, middle, end] = frames;
     if (start === undefined) return finish();
-    const exitFrames =
-      clipPath === 'none'
-        ? [...remaining.reverse(), start].map(({ clipPath, opacity }) => ({ clipPath, opacity }))
-        : [{ clipPath, opacity }, start];
+    const exitFrames: Keyframe[] =
+      clipPath === 'none' && middle !== undefined && end !== undefined
+        ? [
+            { clipPath: end.clipPath, opacity: 1 },
+            { clipPath: middle.clipPath, opacity: 1, offset: 0.55 },
+            { clipPath: start.clipPath, opacity: 0 }
+          ]
+        : [
+            { clipPath, opacity },
+            { clipPath: start.clipPath, opacity: 0 }
+          ];
+    if (backdrop !== null) {
+      const backdropOpacity = getComputedStyle(backdrop).opacity;
+      backdropAnimationRef.current?.cancel();
+      backdropAnimationRef.current = backdrop.animate(
+        [{ opacity: backdropOpacity }, { opacity: 0 }],
+        {
+          duration: 280,
+          easing: 'cubic-bezier(.25,.46,.45,.94)',
+          fill: 'forwards'
+        }
+      );
+    }
     dialog.dataset['closing'] = 'true';
     const animation = dialog.animate(exitFrames, {
       duration: 300,
-      easing: 'cubic-bezier(.4,0,.7,.45)',
+      easing: 'cubic-bezier(.25,.46,.45,.94)',
       fill: 'forwards'
     });
     animationRef.current = animation;
@@ -476,7 +509,7 @@ export function DetailOverlay({
     handleSelectIndex(nextIndex);
   };
 
-  return (
+  const overlay = (
     <div
       className={styles.overlay}
       role="dialog"
@@ -484,6 +517,7 @@ export function DetailOverlay({
       aria-label="图片详情"
       data-panel={panel ?? undefined}
     >
+      <div className={styles.backdrop} ref={backdropRef} aria-hidden="true" />
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
         <div className={styles.body}>
           <div className={styles.toolbar} role="group" aria-label="图片详情工具">
@@ -551,6 +585,7 @@ export function DetailOverlay({
             previewSrc={post.previewUrl === '' ? null : post.previewUrl}
             sampleSrc={sampleReady ? sample.objectUrl : null}
             originalSrc={null}
+            contentSize={{ width: post.width, height: post.height }}
             alt={`${firstTag} #${post.id}`}
             transform={transform}
             onTransformChange={setTransform}
@@ -620,4 +655,10 @@ export function DetailOverlay({
       </div>
     </div>
   );
+
+  const portalTarget =
+    typeof document !== 'undefined'
+      ? (document.getElementById(DETAIL_PORTAL_ID) ?? document.body)
+      : null;
+  return portalTarget === null ? overlay : createPortal(overlay, portalTarget);
 }

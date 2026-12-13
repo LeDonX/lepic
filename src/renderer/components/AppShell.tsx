@@ -7,6 +7,8 @@ import { GlassBackground } from './GlassBackground';
 import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';
 
+export const DETAIL_PORTAL_ID = 'lepic-detail-portal';
+
 interface AppShellProps {
   activePage: PageId;
   collapsed: boolean;
@@ -56,6 +58,7 @@ export function AppShell({
           />
           <div className={styles.content}>{children}</div>
         </div>
+        <div id={DETAIL_PORTAL_ID} />
       </div>
     </>
   );

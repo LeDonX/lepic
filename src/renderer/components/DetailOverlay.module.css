@@ -1,22 +1,37 @@
-/* DR-134：外层拦截点击，内层执行墨水裁切。 */
+/* DR-134：全窗口覆盖（不挡系统任务栏与窗口控制），背景毛玻璃与墨水裁切分层避免退出闪烁。 */
 .overlay {
   --detail-info-width: 260px;
 
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 30;
   display: flex;
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-window);
+  -webkit-app-region: no-drag;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--gallery-stage);
+  box-shadow: var(--detail-backdrop-rim);
+  backdrop-filter: var(--detail-backdrop-blur);
+  pointer-events: none;
 }
 
 .dialog {
   position: relative;
+  z-index: 1;
   display: flex;
   flex: 1;
   min-width: 0;
   flex-direction: column;
   min-height: 0;
+  border-radius: inherit;
+  background: var(--detail-ink-tint);
   outline: none;
   color: var(--text-primary);
 }
@@ -31,7 +46,6 @@
   flex: 1;
   min-height: 0;
   align-items: stretch;
-  background: var(--gallery-stage);
 }
 
 /* 02 §5.2 / DR-109：左右箭头浮在图片上层，不再占据图片区宽度 */
@@ -109,6 +123,8 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--control-radius);
   background: var(--glass-surface-strong);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
   color: var(--text-primary);
   pointer-events: none;
 }
@@ -129,7 +145,7 @@
   right: calc(var(--detail-info-width) + 2 * var(--space-3));
 }
 
-/* 02 §5.2 / DR-109：画布铺满白卡，图片在整块区域内水平垂直居中 */
+/* 02 §5.2 / DR-109：画布铺满容器，图片按加载后目标尺寸居中；container-type 使未加载完也立刻匹配最终尺寸 */
 .canvas {
   position: absolute;
   inset: 0;
@@ -138,6 +154,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  container-type: size;
   cursor: default;
 }
 
@@ -158,31 +175,78 @@
   justify-content: center;
 }
 
+.imageFrame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100cqw, calc(100cqh * var(--image-aspect, 1)));
+  height: min(100cqh, calc(100cqw / var(--image-aspect, 1)));
+  overflow: hidden;
+  box-shadow:
+    0 18px 48px rgba(15, 23, 42, 0.2),
+    0 3px 12px rgba(15, 23, 42, 0.1);
+}
+
+.imageFrame[data-sized='false'] {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+}
+
 .image {
+  position: relative;
+  z-index: 1;
   display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.imageFrame[data-sized='false'] .image {
   width: auto;
   height: auto;
   max-width: 100%;
   max-height: 100%;
-  object-fit: contain;
-  user-select: none;
-  -webkit-user-drag: none;
-  animation: imageFade var(--motion-fast) ease-out;
 }
 
-@keyframes imageFade {
-  from {
-    opacity: 0;
-  }
+.image[data-pending='true'] {
+  opacity: 0;
+}
 
-  to {
-    opacity: 1;
-  }
+/* 缩略图直接按目标尺寸拉伸占位，大图解码就绪后柔和淡出 */
+.imagePlaceholder {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.imagePlaceholder[data-fading='true'] {
+  opacity: 0;
+  transition: opacity var(--motion-base) ease-out;
+}
+
+.imageEmpty {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .loadOverlay {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -250,16 +314,10 @@
   font-size: var(--text-xs);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .image {
-    animation: none;
-  }
-}
-
-/* 02 §5.2 / DR-111：hover 检测以信息栏本体为基准外扩 24px，故用槽位承载定位 */
+/* 02 §5.2 / DR-111：hover 检测以信息栏本体为基准外扩 24px，故用槽位承载定位；避开右上窗口按钮 */
 .infoSlot {
   position: absolute;
-  top: var(--space-3);
+  top: calc(var(--titlebar-height) + var(--space-2));
   right: var(--space-3);
   bottom: var(--space-3);
   z-index: 25;
