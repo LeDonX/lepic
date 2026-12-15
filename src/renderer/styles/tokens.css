@@ -66,9 +66,8 @@
   --glass-surface: rgba(255, 255, 255, 0.62);
   --glass-surface-strong: rgba(250, 252, 255, 0.91);
   --glass-panel: rgba(252, 253, 255, 0.38);
-  --gallery-stage: linear-gradient(155deg, rgba(250, 252, 255, 0.28), rgba(235, 242, 252, 0.16));
-  --detail-backdrop-blur: blur(26px) saturate(140%);
-  --detail-backdrop-rim: inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  --gallery-stage: linear-gradient(155deg, rgba(255, 255, 255, 0.16), rgba(236, 244, 255, 0.08));
+  --detail-backdrop-rim: inset 0 1px 0 rgba(255, 255, 255, 0.42);
   --detail-ink-tint: rgba(255, 255, 255, 0.06);
   --glass-control: linear-gradient(165deg, rgba(255, 255, 255, 0.6), transparent 65%);
   --glass-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 2px 7px rgba(35, 45, 67, 0.15);
@@ -116,8 +115,7 @@
   --favorite-ink: #ff8da2;
   --muted: #6b7c93;
   --danger: #ff6b6b;
-  --gallery-stage: linear-gradient(155deg, rgba(18, 22, 31, 0.54), rgba(12, 15, 22, 0.44));
-  --detail-backdrop-blur: blur(26px) saturate(140%);
+  --gallery-stage: linear-gradient(155deg, rgba(18, 22, 31, 0.34), rgba(12, 15, 22, 0.24));
   --detail-backdrop-rim: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --detail-ink-tint: rgba(12, 15, 22, 0.14);
   --glass-surface: rgba(32, 37, 48, 0.82);
@@ -152,9 +150,8 @@
   --danger: #c74753;
   --glass-surface: rgba(239, 246, 255, 0.48);
   --glass-surface-strong: rgba(247, 251, 255, 0.88);
-  --gallery-stage: linear-gradient(155deg, rgba(244, 249, 255, 0.24), rgba(224, 238, 255, 0.14));
-  --detail-backdrop-blur: blur(28px) saturate(145%);
-  --detail-backdrop-rim: inset 0 1px 0 rgba(255, 255, 255, 0.54);
+  --gallery-stage: linear-gradient(155deg, rgba(244, 249, 255, 0.14), rgba(224, 238, 255, 0.08));
+  --detail-backdrop-rim: inset 0 1px 0 rgba(255, 255, 255, 0.46);
   --glass-control: none;
   --glass-control-shadow: none;
   --glass-border: rgba(255, 255, 255, 0.78);

@@ -5,17 +5,19 @@ import {
   downloadSource,
   type DownloadStatus,
   downloadStatusLabel,
-  type DownloadVariant
+  type DownloadVariant,
+  hasJpegVariant
 } from '@shared/downloads';
 import type { Post } from '@shared/models';
 import {
+  formatFileSize,
   resetViewerTransform,
   stepIndex,
   stepZoom,
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
-import type { ReactElement } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -26,9 +28,12 @@ import styles from './DetailOverlay.module.css';
 import { DetailQueue } from './DetailQueue';
 import { FavoriteButton, type ToggleFavorite } from './FavoriteButton';
 import { ImageProgress } from './ImageProgress';
-import { Button } from './ui/Button';
+import { ProgressBar } from './ProgressBar';
+import { Button, IconButton } from './ui/Button';
 import { Icon } from './ui/Icon';
 import { ZoomLayer } from './ZoomLayer';
+
+const IDLE_HIDE_DELAY_MS = 2500;
 
 export interface DetailOverlayProps {
   source: HTMLButtonElement | undefined;
@@ -71,8 +76,9 @@ function ImageLoadError({ title, message, onRetry }: ImageLoadErrorProps): React
 }
 
 /**
- * DR-134：沿入口图片展开的详情。返回、信息与队列均使用固定控件。
- * DR-104 / DR-105：只加载 sample，原图仅在下载时获取，sample 就绪前用结果页缩略图占位。
+ * DR-134：沿入口图片墨水展开的详情页，保留全屏模糊背景。
+ * 默认只显示大图与极简控件；右下角为高频操作舒适区；
+ * 鼠标静止 2.5 秒后自动淡出顶部栏与翻页箭头（无面板/下载状态时一并淡出右下角坞），微动即唤醒。
  */
 export function DetailOverlay({
   source,
@@ -92,7 +98,10 @@ export function DetailOverlay({
   /** DR-104：查看器只加载预览图，原图仅在下载时获取 */
   const sample = useImageSnapshot(post?.sampleUrl ?? '');
   const [transform, setTransform] = useState<ViewerTransform>(resetViewerTransform);
-  const [panel, setPanel] = useState<'info' | 'queue' | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [variantMenuPostId, setVariantMenuPostId] = useState<number | null>(null);
+  const [chromeIdle, setChromeIdle] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<DownloadNotice | null>(null);
   const [downloadError, setDownloadError] = useState<{ postId: number; message: string } | null>(
     null
@@ -101,20 +110,76 @@ export function DetailOverlay({
   const [followedTags, setFollowedTags] = useState<ReadonlySet<string>>(() => new Set());
   const [followPendingTag, setFollowPendingTag] = useState<string | null>(null);
   const [followError, setFollowError] = useState<{ postId: number; message: string } | null>(null);
-  /** DR-050：当前图片已完成的任务，存在时信息栏改为展示打开文件夹与重新下载 */
+  /** DR-050：当前图片已完成的任务，存在时右下角展示打开文件夹与重新下载 */
   const [downloadedTask, setDownloadedTask] = useState<{
     postId: number;
     taskId: string;
   } | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
   const animationRef = useRef<Animation | null>(null);
   const backdropAnimationRef = useRef<Animation | null>(null);
   const closingRef = useRef(false);
+  const idleTimerRef = useRef<number | null>(null);
+  const pointerInChromeRef = useRef(false);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+
+  const variantsOpen = post !== undefined && variantMenuPostId === post.id;
+
+  const clearIdleTimer = useCallback((): void => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleIdleTimer = useCallback((): void => {
+    clearIdleTimer();
+    if (variantsOpen || pointerInChromeRef.current) return;
+    idleTimerRef.current = window.setTimeout(() => {
+      idleTimerRef.current = null;
+      if (!pointerInChromeRef.current) {
+        setChromeIdle(true);
+      }
+    }, IDLE_HIDE_DELAY_MS);
+  }, [clearIdleTimer, variantsOpen]);
+
+  const wakeChrome = useCallback((): void => {
+    setChromeIdle(false);
+    scheduleIdleTimer();
+  }, [scheduleIdleTimer]);
+
+  useEffect(() => {
+    scheduleIdleTimer();
+    return clearIdleTimer;
+  }, [clearIdleTimer, scheduleIdleTimer]);
+
+  const handleChromePointerEnter = useCallback((): void => {
+    pointerInChromeRef.current = true;
+    clearIdleTimer();
+    setChromeIdle(false);
+  }, [clearIdleTimer]);
+
+  const handleChromePointerLeave = useCallback((): void => {
+    pointerInChromeRef.current = false;
+    scheduleIdleTimer();
+  }, [scheduleIdleTimer]);
+
+  const handleOverlayPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      const last = lastPointerRef.current;
+      if (last !== null && last.x === event.clientX && last.y === event.clientY) return;
+      lastPointerRef.current = { x: event.clientX, y: event.clientY };
+      wakeChrome();
+    },
+    [wakeChrome]
+  );
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
+    document.documentElement.dataset['detailOpen'] = 'true';
     const backdrop = backdropRef.current;
     const frames = inkFrames(dialog, source);
     if (frames !== null) {
@@ -131,6 +196,7 @@ export function DetailOverlay({
     }
     dialog.focus({ preventScroll: true });
     return () => {
+      delete document.documentElement.dataset['detailOpen'];
       animationRef.current?.cancel();
       animationRef.current = null;
       backdropAnimationRef.current?.cancel();
@@ -141,6 +207,8 @@ export function DetailOverlay({
   const requestClose = useCallback((): void => {
     if (closingRef.current) return;
     closingRef.current = true;
+    clearIdleTimer();
+    delete document.documentElement.dataset['detailOpen'];
     const finish = (): void => {
       onClose();
       source?.focus({ preventScroll: true });
@@ -188,7 +256,29 @@ export function DetailOverlay({
     });
     animationRef.current = animation;
     void animation.finished.then(finish, () => undefined);
-  }, [onClose, source]);
+  }, [clearIdleTimer, onClose, source]);
+
+  // 下载格式二级菜单：点击外部或按 Esc 优先收起菜单
+  useEffect(() => {
+    if (!variantsOpen) return;
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (!dockRef.current?.contains(event.target as Node)) {
+        setVariantMenuPostId(null);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setVariantMenuPostId(null);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleEsc, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleEsc, true);
+    };
+  }, [variantsOpen]);
 
   // DR-050：切图时查询该图是否已有完成任务；异步查询避免同步 setState
   useEffect(() => {
@@ -269,11 +359,11 @@ export function DetailOverlay({
     [post]
   );
 
-  // 02 §5.3 / T-23：D 键与信息栏按钮都走同一入队逻辑，结果与进度在信息栏展示
+  // 02 §5.3 / T-23：D 键与右下角按钮共用同一入队逻辑，进度与结果在右下角提示
   const handleDownload = useCallback(
     (target: Post, force = false, variant?: DownloadVariant): void => {
       // DR-051：未指定格式时由设置页“批量默认格式”决定，键盘快捷键同样适用
-      const source = downloadSource(target, variant ?? 'original');
+      const targetSource = downloadSource(target, variant ?? 'original');
       setDownloadError(null);
       void (async () => {
         try {
@@ -301,7 +391,7 @@ export function DetailOverlay({
             taskId,
             status: 'queued',
             bytesDone: 0,
-            bytesTotal: source.size,
+            bytesTotal: targetSource.size,
             error: null
           });
         } catch {
@@ -355,20 +445,6 @@ export function DetailOverlay({
     [downloadedTask]
   );
 
-  const handleRedownload = useCallback(
-    (target: Post, variant?: DownloadVariant): void => {
-      handleDownload(target, true, variant);
-    },
-    [handleDownload]
-  );
-
-  const handleDownloadVariant = useCallback(
-    (target: Post, variant?: DownloadVariant): void => {
-      handleDownload(target, false, variant);
-    },
-    [handleDownload]
-  );
-
   const postCount = posts.length;
   const previousIndex = stepIndex(index, -1, postCount);
   const nextIndex = stepIndex(index, 1, postCount);
@@ -384,6 +460,9 @@ export function DetailOverlay({
         closingRef.current
       )
         return;
+
+      wakeChrome();
+
       if (event.key === 'Tab') {
         const controls = Array.from(
           dialog.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
@@ -401,6 +480,9 @@ export function DetailOverlay({
         }
         return;
       }
+
+      const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+
       switch (event.key) {
         case 'Escape':
           event.preventDefault();
@@ -444,16 +526,28 @@ export function DetailOverlay({
           break;
         case 'f':
         case 'F':
-          if (post === undefined) break;
+          if (hasModifier || post === undefined) break;
           event.preventDefault();
           void onToggleFavorite(post);
           break;
         case 'd':
         case 'D':
-          if (post === undefined) break;
+          if (hasModifier || post === undefined) break;
           event.preventDefault();
           // DR-050：已下载的图片按“重新下载”处理，避免直接命中跳过
           handleDownload(post, downloadedTask !== null && downloadedTask.postId === post.id);
+          break;
+        case 'i':
+        case 'I':
+          if (hasModifier) break;
+          event.preventDefault();
+          setInfoOpen((current) => !current);
+          break;
+        case 'q':
+        case 'Q':
+          if (hasModifier) break;
+          event.preventDefault();
+          setQueueOpen((current) => !current);
           break;
         default:
           break;
@@ -468,11 +562,12 @@ export function DetailOverlay({
     downloadedTask,
     handleDownload,
     index,
-    requestClose,
     onIndexChange,
     onToggleFavorite,
     post,
-    postCount
+    postCount,
+    requestClose,
+    wakeChrome
   ]);
 
   if (post === undefined) return null;
@@ -482,6 +577,7 @@ export function DetailOverlay({
   const showLoader = !sampleReady;
 
   const isDownloaded = downloadedTask !== null && downloadedTask.postId === post.id;
+  const hasVariants = hasJpegVariant(post);
   const activeDownload =
     downloadNotice !== null && downloadNotice.postId === post.id ? downloadNotice : null;
   const downloadRatio = activeDownload === null ? null : downloadProgressRatio(activeDownload);
@@ -493,9 +589,15 @@ export function DetailOverlay({
       : downloadError !== null && downloadError.postId === post.id
         ? downloadError.message
         : null;
+  const hasDownloadFeedback = downloadStatus !== null || downloadFailure !== null;
+
+  const isZoomed = transform.zoom > 1.001;
+  const hideDockOnIdle =
+    chromeIdle && !infoOpen && !queueOpen && !variantsOpen && !hasDownloadFeedback;
 
   const handleSelectIndex = (target: number): void => {
     setTransform(resetViewerTransform());
+    setVariantMenuPostId(null);
     onIndexChange(target);
   };
 
@@ -509,74 +611,76 @@ export function DetailOverlay({
     handleSelectIndex(nextIndex);
   };
 
+  const selectVariant = (variant: DownloadVariant): void => {
+    setVariantMenuPostId(null);
+    handleDownload(post, isDownloaded, variant);
+  };
+
   const overlay = (
     <div
       className={styles.overlay}
       role="dialog"
       aria-modal="true"
       aria-label="图片详情"
-      data-panel={panel ?? undefined}
+      data-info={infoOpen ? 'true' : undefined}
+      data-queue={queueOpen ? 'true' : undefined}
+      data-idle={chromeIdle ? 'true' : undefined}
+      data-dock-idle={hideDockOnIdle ? 'true' : undefined}
+      onPointerMove={handleOverlayPointerMove}
+      onPointerDown={wakeChrome}
+      onWheel={wakeChrome}
+      onFocusCapture={wakeChrome}
     >
       <div className={styles.backdrop} ref={backdropRef} aria-hidden="true" />
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
         <div className={styles.body}>
-          <div className={styles.toolbar} role="group" aria-label="图片详情工具">
-            <Button className={styles.toolButton} variant="ghost" onClick={requestClose}>
+          {/* 顶部极简退出与状态胶囊（静止 2.5s 自动淡出） */}
+          <div
+            className={styles.topBar}
+            role="group"
+            aria-label="详情导航"
+            onPointerEnter={handleChromePointerEnter}
+            onPointerLeave={handleChromePointerLeave}
+          >
+            <Button
+              className={styles.backButton}
+              variant="ghost"
+              title="退出详情 (Esc)"
+              onClick={requestClose}
+            >
               <Icon name="back" />
               返回
             </Button>
-            <Button
-              className={styles.toolButton}
-              variant="ghost"
-              aria-label="图片信息"
-              title="图片信息"
-              aria-expanded={panel === 'info'}
-              onClick={() => setPanel(panel === 'info' ? null : 'info')}
-            >
-              <Icon name="info" />
-            </Button>
-            <Button
-              className={styles.toolButton}
-              variant="ghost"
-              aria-label="缩略图队列"
-              title="缩略图队列"
-              aria-expanded={panel === 'queue'}
-              onClick={() => setPanel(panel === 'queue' ? null : 'queue')}
-            >
-              <Icon name="queue" />
-            </Button>
-            <FavoriteButton
-              key={`${post.site}:${post.id}`}
-              className={styles.toolButton}
-              variant="ghost"
-              post={post}
-              favorited={favorited}
-              onToggleFavorite={onToggleFavorite}
-            />
-            <Button
-              className={styles.toolButton}
-              variant="ghost"
-              aria-label={isDownloaded ? '打开所在文件夹' : '下载'}
-              title={isDownloaded ? '打开所在文件夹' : '下载'}
-              onClick={() => (isDownloaded ? handleReveal(post) : handleDownload(post))}
-            >
-              <Icon name={isDownloaded ? 'folder' : 'download'} />
-            </Button>
+            <span className={styles.topDivider} aria-hidden="true" />
+            <span className={styles.counter} aria-label={`第 ${index + 1} 张，共 ${postCount} 张`}>
+              {index + 1} / {postCount}
+            </span>
+            {isZoomed ? (
+              <>
+                <span className={styles.topDivider} aria-hidden="true" />
+                <button
+                  type="button"
+                  className={styles.zoomBadge}
+                  title="点击还原默认大小 (Space)"
+                  onClick={() => setTransform(resetViewerTransform())}
+                >
+                  {Math.round(transform.zoom * 100)}%
+                </button>
+              </>
+            ) : null}
           </div>
-          {panel !== 'info' && (downloadStatus !== null || downloadFailure !== null) ? (
-            <div className={styles.downloadToast} role="status">
-              {downloadFailure ?? downloadStatus}
-            </div>
-          ) : null}
 
+          {/* 左侧翻页（静止 2.5s 自动淡出） */}
           <button
             type="button"
             className={styles.navButton}
             data-direction="previous"
             aria-label="上一张"
-            title="上一张"
+            title="上一张 (←)"
             disabled={previousIndex === null}
             onClick={handlePrev}
+            onPointerEnter={handleChromePointerEnter}
+            onPointerLeave={handleChromePointerLeave}
           >
             <Icon name="left" />
           </button>
@@ -613,44 +717,217 @@ export function DetailOverlay({
             ) : null}
           </ZoomLayer>
 
+          {/* 右侧翻页（静止 2.5s 自动淡出） */}
           <button
             type="button"
             className={styles.navButton}
             data-direction="next"
             aria-label="下一张"
-            title="下一张"
+            title="下一张 (→)"
             disabled={nextIndex === null}
             onClick={handleNext}
+            onPointerEnter={handleChromePointerEnter}
+            onPointerLeave={handleChromePointerLeave}
           >
             <Icon name="right" />
           </button>
 
-          {panel === 'queue' ? (
-            <div className={styles.queueSlot}>
+          {/* 底部胶片队列（可与信息栏共存） */}
+          {queueOpen ? (
+            <div
+              className={styles.queueSlot}
+              onPointerEnter={handleChromePointerEnter}
+              onPointerLeave={handleChromePointerLeave}
+            >
               <DetailQueue posts={posts} index={index} onSelect={handleSelectIndex} />
             </div>
           ) : null}
 
-          <DetailInfoPanel
-            expanded={panel === 'info'}
-            post={post}
-            favorited={favorited}
-            onToggleFavorite={onToggleFavorite}
-            downloadStatus={downloadStatus}
-            downloadRatio={downloadRatio}
-            downloadFailure={downloadFailure}
-            downloaded={isDownloaded}
-            onDownload={handleDownloadVariant}
-            onReveal={handleReveal}
-            onRedownload={handleRedownload}
-            onTagSearch={onTagSearch}
-            onFollowTag={handleFollowTag}
-            followedTags={followedTags}
-            followPendingTag={followPendingTag}
-            followError={
-              followError !== null && followError.postId === post.id ? followError.message : null
-            }
-          />
+          {/* 右下角舒适区栈：自适应信息卡片 + 下载状态 + 操作坞 */}
+          <div
+            ref={dockRef}
+            className={styles.dockSlot}
+            onPointerEnter={handleChromePointerEnter}
+            onPointerLeave={handleChromePointerLeave}
+          >
+            <DetailInfoPanel
+              expanded={infoOpen}
+              post={post}
+              onTagSearch={onTagSearch}
+              onFollowTag={handleFollowTag}
+              followedTags={followedTags}
+              followPendingTag={followPendingTag}
+              followError={
+                followError !== null && followError.postId === post.id ? followError.message : null
+              }
+            />
+
+            {hasDownloadFeedback ? (
+              <div
+                className={styles.dockNotice}
+                role={downloadFailure !== null ? 'alert' : 'status'}
+              >
+                {downloadFailure !== null ? (
+                  <p className={styles.dockError}>{downloadFailure}</p>
+                ) : (
+                  <>
+                    <p className={styles.dockStatus}>{downloadStatus}</p>
+                    {activeDownload !== null && activeDownload.status !== 'done' ? (
+                      <ProgressBar ratio={downloadRatio} label="当前图片下载进度" />
+                    ) : null}
+                  </>
+                )}
+              </div>
+            ) : null}
+
+            <div className={styles.dock} role="toolbar" aria-label="图片操作">
+              <FavoriteButton
+                key={`${post.site}:${post.id}`}
+                className={styles.dockIconButton}
+                variant="ghost"
+                post={post}
+                favorited={favorited}
+                onToggleFavorite={onToggleFavorite}
+              />
+
+              {isDownloaded ? (
+                <div className={styles.downloadGroup}>
+                  <Button
+                    className={styles.dockPrimaryButton}
+                    variant="ghost"
+                    aria-label="打开所在文件夹"
+                    title="打开所在文件夹"
+                    onClick={() => handleReveal(post)}
+                  >
+                    <Icon name="folder" />
+                    打开
+                  </Button>
+                  <div className={styles.downloadMenu}>
+                    <IconButton
+                      className={styles.dockIconButton}
+                      variant="ghost"
+                      aria-label="重新下载"
+                      title={hasVariants ? '选择格式重新下载' : '重新下载 (D)'}
+                      aria-haspopup={hasVariants ? 'menu' : undefined}
+                      aria-expanded={hasVariants ? variantsOpen : undefined}
+                      onClick={() => {
+                        if (hasVariants) {
+                          setVariantMenuPostId(variantsOpen ? null : post.id);
+                        } else {
+                          handleDownload(post, true);
+                        }
+                      }}
+                    >
+                      <Icon name="refresh" />
+                    </IconButton>
+                    {hasVariants && variantsOpen ? (
+                      <div className={styles.downloadVariantMenu} role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={styles.variantItem}
+                          onClick={() => selectVariant('original')}
+                        >
+                          <span>重下原图</span>
+                          <span className={styles.variantSize}>
+                            {formatFileSize(post.fileSize)}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={styles.variantItem}
+                          onClick={() => selectVariant('jpeg')}
+                        >
+                          <span>重下 JPG</span>
+                          <span className={styles.variantSize}>
+                            {formatFileSize(post.jpegFileSize ?? 0)}
+                          </span>
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ) : hasVariants ? (
+                <div className={styles.downloadMenu}>
+                  <Button
+                    className={styles.dockPrimaryButton}
+                    variant="ghost"
+                    aria-label="下载"
+                    title="选择下载格式 (D)"
+                    aria-haspopup="menu"
+                    aria-expanded={variantsOpen}
+                    onClick={() => setVariantMenuPostId(variantsOpen ? null : post.id)}
+                  >
+                    <Icon name="download" />
+                    下载
+                    <Icon name="down" />
+                  </Button>
+                  {variantsOpen ? (
+                    <div className={styles.downloadVariantMenu} role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.variantItem}
+                        onClick={() => selectVariant('original')}
+                      >
+                        <span>原图</span>
+                        <span className={styles.variantSize}>{formatFileSize(post.fileSize)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.variantItem}
+                        onClick={() => selectVariant('jpeg')}
+                      >
+                        <span>较小 JPG</span>
+                        <span className={styles.variantSize}>
+                          {formatFileSize(post.jpegFileSize ?? 0)}
+                        </span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <Button
+                  className={styles.dockPrimaryButton}
+                  variant="ghost"
+                  aria-label="下载"
+                  title="下载原图 (D)"
+                  onClick={() => handleDownload(post)}
+                >
+                  <Icon name="download" />
+                  下载
+                </Button>
+              )}
+
+              <span className={styles.dockDivider} aria-hidden="true" />
+
+              <IconButton
+                className={styles.dockIconButton}
+                variant="ghost"
+                aria-label="图片信息"
+                title="图片信息 (I)"
+                aria-pressed={infoOpen}
+                aria-expanded={infoOpen}
+                onClick={() => setInfoOpen((current) => !current)}
+              >
+                <Icon name="info" />
+              </IconButton>
+
+              <IconButton
+                className={styles.dockIconButton}
+                variant="ghost"
+                aria-label="缩略图队列"
+                title="缩略图队列 (Q)"
+                aria-pressed={queueOpen}
+                aria-expanded={queueOpen}
+                onClick={() => setQueueOpen((current) => !current)}
+              >
+                <Icon name="queue" />
+              </IconButton>
+            </div>
+          </div>
         </div>
       </div>
     </div>
