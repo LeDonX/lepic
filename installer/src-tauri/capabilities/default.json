@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "LePic 安装器默认窗口权限",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

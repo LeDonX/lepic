@@ -133,6 +133,7 @@
 | T-68 | 视频参考流动渐变背景 | blocked | 2026-12-03/134：首次最大化深灰帧已独立复现，修复后首次与连续共三轮最大化采样无深灰，三项检查通过（55 文件 / 538 项）。P-57 待完整应用桌面确认（DR-136 / DR-137） |
 | T-69 | 图库视觉规范与浏览动效 | blocked | 2026-12-04/142：收藏按钮已改为单个玫瑰红五角星并重绘轮廓，成功时仅星形轻弹；lint / typecheck / test 全绿（55 文件 / 538 项）。P-58 待完整应用桌面目视确认（DR-143） |
 | T-70 | 作者与上传者字段 | done | 2026-12-08/143：moebooru 适配器把 `author` 写入 `post.uploader`，并用 `api_version=2&include_tags=1` 取得标签类型（热门另按 id 列表补取）；详情「更多信息」新增作者 / 上传者，收藏 / 下载快照保留 `uploader`；lint / typecheck / test 全绿（55 文件 / 542 项）；P-59 待窗口内与 konachan 真机确认（DR-144） |
+| T-71 | 自研安装器（Tauri v2，离线单文件） | done | 2026-12-18/146：`installer/` 安装器 + 界面化卸载器（Tauri + WebView2，复用安装器 UI 风格，卸载确认 / 进度 / 完成） + 单文件外壳，支持自定义目录、进度、快捷方式、卸载注册表、`--updated` 自动更新、`--quiet` 静默卸载与旧 NSIS 迁移；GUI / 静默 / 更新 / 卸载实测通过，P-61 待真机与自动更新链路验收（DR-146 / DR-147） |
 
 ### M6 多源壁纸接入（规划）
 
@@ -169,6 +170,7 @@
 | DR-142 | 晴空玻璃的设置开关采用玻璃滑块，水平拖动跟手，松开后归位，点击和键盘仍可切换。卡片、详情工具栏和信息面板的收藏按钮共享星芒动效，收藏成功时播放，取消和失败时跳过 | 用户选定示例 04、08。当前应用的拖动滑块对应设置页的二元开关；收藏沿用星标与现有响应状态 | `Switch`、共享收藏按钮及其调用方；两项动效尊重减少动态效果设置 |
 | DR-143 | 收藏状态只显示重新绘制的圆润五角星，移除星芒粒子；亮色玻璃主题使用玫瑰红，暗色主题使用高对比浅玫瑰色；成功收藏时仅五角星轻弹一下 | 用户反馈收藏只保留五角星，要求调整颜色与星形轮廓 | `renderer/components/ui/Icon.tsx`、`FavoriteButton.module.css`、收藏色 token；收藏成功动效只变换五角星本体 |
 | DR-144 | 作者与上传者按 moebooru 字段接入：`author` → `post.uploader`；作者取首个 `type=artist` 标签，标签类型由 `/post.json` 的 `api_version=2&include_tags=1` 返回的 `tags` 表提供；`popular_recent` 不认 `api_version`，热门页用 `id:a,b,…`（只保留一个 `id:` 前缀，重复前缀只命中第一条）再取一次类型；站点不支持 v2 时按数组降级、标签全部 general | 2026-12-08 实测 yande `/post.json?api_version=2&include_tags=1` 返回 `{posts, tags}`（`anmi: artist`）且含 `author`；`popular_recent` 同参数仍返回数组；konachan 受 CF 限制未直接抓包，按同源引擎与官网属性清单实现，需真机确认 | `shared/models.ts`（`Post.uploader`）、`main/sites/moebooru.ts`、收藏 / 下载 IPC 快照 zod、`DetailInfoPanel`「更多信息」、`fixtures/yande/posts-safe-v2.json`、`moebooru.test`；P-59 |
+| DR-146 | 安装器采用自研方案：Tauri v2 + WebView2 绘制界面，离线内嵌 win-unpacked 压缩包与卸载器，安装到 per-user 目录并写 HKCU 卸载键与快捷方式。windows-gnu 需要 `WebView2Loader.dll` 与 exe 同目录，故最外层用无依赖单文件外壳释放到 `%LOCALAPPDATA%\lepic-installer\runtime` 后启动；自动更新兼容 electron-updater：`--updated [/S] [--force-run]` 静默覆盖、打包生成 `app-update.yml` 与 `latest.yml`，并识别清理旧 NSIS 卸载键；卸载器保留 `%APPDATA%\lepic` 用户数据 | 用户选择自研安装器（Tauri v2、离线单文件、完整安装流程）。本机无 MSVC/Windows SDK，只能走 GNU 工具链，Tauri 的 WebView2 动态导入要求同目录 DLL；同时要兼容现有 electron-updater 自动更新链路 | `installer/`（`src-tauri/`、`ui/`、`uninstaller/`、`launcher/`）、`scripts/build-installer.mjs`、`package.json`（`installer` 脚本）、`eslint.config.mjs`、`.gitignore`；P-61 |
 | DR-141 | 导航项与开关始终使用一行两列，图标固定在收起宽度对应的第一列，标签在第二列。展开后标签短暂淡入，收起时立即隐藏；方向箭头随侧栏宽度转向，减少动态效果时直接切换 | 收起时标签仍占据网格位置，切为单列后生成隐式第二行，图标被推到上方；切换网格与内边距还会造成横跳。用户补充需要轻量动画 | `Sidebar.tsx`、`Sidebar.module.css`；P-58 增加动画中的图标居中与文字显隐检查 |
 | DR-140 | 侧栏展开后显示菜单文字，开始收起时立即隐藏。各入口与开关共用图标列；设置仍在最下方，开关继续只显示方向图标 | 用户明确需要显示菜单文字。更新 DR-139 对展开态文字的处理 | `Sidebar.tsx`、`Sidebar.module.css`；P-58 补侧栏检查 |
 | DR-139 | 设置固定在侧栏最下方，纯图标的展开与收起开关在其上方。菜单两种状态均只显示图标，保留无障碍名称；所有菜单项与开关以同一侧栏宽度过渡居中 | 用户要求设置放在最下方、切换按钮只保留图标，并消除切换时的文字与不一致动画 | `Sidebar.tsx`、`Sidebar.module.css`；P-58 补侧栏检查 |
@@ -1671,6 +1673,25 @@
 - 遗留: P-60（最大化后关闭并重启，确认直接以最大化打开；还原后重启，确认仍是窗口模式；删除 `window-state.json` 后重启不报错）
 - 下一步: 回到 §6，T-69 继续等待 P-58 实机验收
 
+### 会话 145 · 2026-12-18
+
+- 任务: T-71 自研安装器（DR-146，用户指定）
+- 改动文件: 新增 `installer/src-tauri/`（Tauri v2 安装器后端与配置）、`installer/ui/`（安装界面与图标资源）、`installer/uninstaller/`（卸载器）、`installer/launcher/`（单文件外壳）；新增 `scripts/build-installer.mjs`；`package.json` 新增 `installer` 脚本；`eslint.config.mjs` 补充安装器忽略目录与 `scripts/*.mjs`、`installer/ui/*.js` 语言环境；`.gitignore` 忽略安装器产物；文档 07 / 08
+- 决策: 安装器自研为 Tauri v2 + WebView2（HTML/CSS 界面），离线内嵌 `release/win-unpacked` 压缩包与卸载器；支持自定义安装目录、进度展示、桌面 / 开始菜单快捷方式、HKCU 卸载键、覆盖更新与静默安装（`/S`、`--updated /S --force-run`），并清理旧 NSIS 卸载键；最外层单文件外壳用于兼容 windows-gnu 对同目录 `WebView2Loader.dll` 的依赖；构建脚本生成 `release/latest.yml` 并为载荷写入 `resources/app-update.yml`（DR-146）
+- 验证: `node scripts/build-installer.mjs --skip-app` 产出 `release/LePic-Setup-0.2.1.exe`（130 MB）与 `latest.yml`；实测静默安装（`/S /D=...`）、`--updated /S` 覆盖更新与旧 NSIS 注册表迁移、GUI 全流程（欢迎 → 进度 → 完成 → 启动应用）、卸载（目录 / 注册表 / 快捷方式 / 更新缓存）通过；`pnpm lint`、`pnpm typecheck`、`pnpm test`（56 文件 / 546 项）通过
+- 环境: 本机无 MSVC / Windows SDK，使用 `stable-x86_64-pc-windows-gnu`（tuna 镜像 + `~/.cargo/config.toml` 源替换 + `~/.local/share/lepic-toolchain` 下 msys2 binutils 与 gcc shim）
+- 遗留: P-61（干净 Windows 真机验收：欢迎 / 进度 / 完成页视觉与高 DPI、自定义目录与无权限目录提示、桌面 / 开始菜单快捷方式、应用内检查更新后完整自动更新链路、卸载确认框与保留用户数据、SmartScreen 签名提示）
+- 下一步: 回到 §6，T-69 继续等待 P-58 实机验收
+
+### 会话 146 · 2026-12-18
+
+- 任务: T-71 补充自研卸载界面 + 修复 `pnpm installer`（用户指定）
+- 改动文件: `installer/uninstaller/` 重写为 Tauri v2 卸载器（复用 `installer/ui/`）；`installer/ui/` 新增卸载确认视图与卸载进度 / 完成文案；`installer/src-tauri/src/setup.rs` 写入 `Uninstall LePic.exe` 与 `WebView2Loader.dll`；`scripts/build-installer.mjs` 改为直接调用 `electron-vite` / `electron-builder` 的 JS 入口（避开 pnpm.ps1 冲突），三个 Rust crate 共享 `installer/target`；`.gitignore` / `docs/07`
+- 决策: 卸载器独立为 Tauri 应用 `lepic-uninstaller.exe`，安装为 `Uninstall LePic.exe` 并随安装目录放置 `WebView2Loader.dll`，界面与安装器共用 HTML/CSS/JS（后端返回 `mode: uninstall` 切换视图），支持确认页、进度页、完成页与 `--quiet` 静默卸载；退出时通过延迟批处理移除卸载器自身与目录（DR-147）
+- 验证: `pnpm installer` 全量构建通过，产出 `release/LePic-Setup-0.2.1.exe`（139.4 MB）与 `latest.yml`；实测静默安装、GUI 卸载（确认 → 进度 → 完成 → 退出后进程、目录、注册表、快捷方式全部清除）、`--quiet` 静默卸载与再次静默安装通过；`pnpm lint` 通过。清理过程说明：构建 Rust target 曾占满 C 盘并误入回收站，已清理构建产物并清空回收站，保留 Rust 工具链，现有可用约 6.6 GB（含 `installer/target` 构建缓存）
+- 遗留: P-61 仍需真机验收（高 DPI、无权限目录提示、应用内自动更新完整链路、SmartScreen 签名提示）
+- 下一步: 回到 §6，T-69 继续等待 P-58 实机验收
+
 ## 6. 下一步（自动接续）
 
 > 新会话按以下字段自动领取任务；字段缺失、与 §2 看板冲突、依赖未满足时，**停止并询问，不要猜**。
@@ -1679,7 +1700,7 @@
 - **NEXT_REASON**: 侧栏、设置滑块、五角星轮廓和收藏色已实现，Electron 端到端验证及全量自动化检查通过。P-58 待完整应用桌面验收。
 - **NEXT_ACCEPTANCE**: 按 P-58 复验明暗壁纸、高 DPI、800×560、卡片扫光、详情开合和减少动态效果，并检查四个入口的切图、返回焦点和滚动位置、收藏及下载操作。侧栏设置在最下方，收起时图标居中，切换时图标保持原位、箭头转向，展开后文字淡入。晴空玻璃设置滑块拖动跟手且归位。卡片、详情工具栏和信息面板使用同一玫瑰红五角星，只有成功收藏时五角星轻弹。
 - **NEXT_DEPENDS**: T-41、T-43 均为 done。关闭 T-69 需要 Windows 实际桌面的 P-58 验收结果。
-- **NEXT_MANUAL**: P-60（窗口记忆：最大化后关闭并重启应用，应直接以最大化打开且无窗口模式闪帧；还原为窗口模式后重启应保持窗口模式；删除 `%APPDATA%` 下的 `window-state.json` 后重启应正常回落窗口模式）；P-58（真实桌面窗口下检查控件对比、墨水开合节奏、明暗图扫光和高 DPI；首页／收藏／每日／关注入口确认切图、返回位置、收藏和下载；侧栏确认设置位置、图标居中、文字显隐和转场；晴空玻璃主题下拖动 IP 映射与 R18 开关，确认滑块跟手与归位；在卡片、详情工具栏和信息面板收藏图片，确认收藏图形为单独玫瑰红五角星，成功收藏时只弹动星形，取消与失败无额外装饰；复验减少动态效果）；P-57（重启后第一次最大化期间确认毛玻璃无深灰闪帧，复验还原及再次最大化；最大化其他程序后反复切回 LePic，确认毛玻璃恢复；核对主题与光斑）；P-56（T-66 每日壁纸铺满布局：8 张卡片 4×2 等分铺满、图片裁切填充无留白与滚动、800×560 下日期 / 版权不溢出、详情与下载无回归）；P-49（M7 新设计验收：两套底色切换与持久化、光斑动画、侧栏 1100px 自动收起与白卡联动、五页白卡与空 / 错态风格统一、联想与搜索历史新样式、页标题 24px——T-44 / T-45 部分本次补验）；P-55（保留图片适配、Esc 和收藏 / 每日 / 关注入口验证；交互规范改用 P-58）；P-54（T-42 卡片交互与 hover 浮层）；P-53（T-41 跨列瀑布流）；P-52（T-40 首页工具栏）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换；P-59（T-70 作者与上传者：搜索 / 期榜 / 热门打开详情「更多信息」核对作者与上传者，卡面 hover 显示画师；konachan 真机确认 `api_version=2` 生效）
+- **NEXT_MANUAL**: P-61（自研安装器真机验收：欢迎 / 进度 / 完成页视觉与高 DPI；自定义目录与无权限目录提示；快捷方式生成；应用内检查更新触发 `--updated` 静默覆盖并重启；卸载确认框与保留用户数据；未签名 SmartScreen 提示）；P-60（窗口记忆：最大化后关闭并重启应用，应直接以最大化打开且无窗口模式闪帧；还原为窗口模式后重启应保持窗口模式；删除 `%APPDATA%` 下的 `window-state.json` 后重启应正常回落窗口模式）；P-58（真实桌面窗口下检查控件对比、墨水开合节奏、明暗图扫光和高 DPI；首页／收藏／每日／关注入口确认切图、返回位置、收藏和下载；侧栏确认设置位置、图标居中、文字显隐和转场；晴空玻璃主题下拖动 IP 映射与 R18 开关，确认滑块跟手与归位；在卡片、详情工具栏和信息面板收藏图片，确认收藏图形为单独玫瑰红五角星，成功收藏时只弹动星形，取消与失败无额外装饰；复验减少动态效果）；P-57（重启后第一次最大化期间确认毛玻璃无深灰闪帧，复验还原及再次最大化；最大化其他程序后反复切回 LePic，确认毛玻璃恢复；核对主题与光斑）；P-56（T-66 每日壁纸铺满布局：8 张卡片 4×2 等分铺满、图片裁切填充无留白与滚动、800×560 下日期 / 版权不溢出、详情与下载无回归）；P-49（M7 新设计验收：两套底色切换与持久化、光斑动画、侧栏 1100px 自动收起与白卡联动、五页白卡与空 / 错态风格统一、联想与搜索历史新样式、页标题 24px——T-44 / T-45 部分本次补验）；P-55（保留图片适配、Esc 和收藏 / 每日 / 关注入口验证；交互规范改用 P-58）；P-54（T-42 卡片交互与 hover 浮层）；P-53（T-41 跨列瀑布流）；P-52（T-40 首页工具栏）；P-51（T-65 查看器缩略图占位）；P-50（T-64 查看器只加载预览图）；P-48（T-63 期榜返回量与翻页）；P-46（T-61 首页翻页到底）；P-45（T-60 诊断并入设置）；P-43（T-58 首页与切站切换视图）；P-42（DR-080 窗口尺寸）；P-41（T-57 慢请求期间切站）；P-40（T-56 跟随系统代理）；M6 手工验收清单见 09 §4（T-49 / P-37 / P-39 / TC-52 / P-36）；wallhaven / bing 两站 fixtures 待真实 key 实测后替换；P-59（T-70 作者与上传者：搜索 / 期榜 / 热门打开详情「更多信息」核对作者与上传者，卡面 hover 显示画师；konachan 真机确认 `api_version=2` 生效）
 
 后续顺序（按用户指定的优先级推进，并同步更新本字段）：
 

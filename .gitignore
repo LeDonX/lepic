@@ -19,6 +19,15 @@ pnpm-debug.log*
 .env.local
 .env.*.local
 
+# 自研安装器构建产物（载荷与 Rust 编译目录）
+installer/src-tauri/payload/
+installer/target/
+installer/src-tauri/target/
+installer/**/gen/
+installer/uninstaller/target/
+installer/launcher/payload/
+installer/launcher/target/
+
 # 工具生成的临时文件
 .screenshots/
 .trae-html-share-packages/

@@ -7,7 +7,17 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   // design/ 为设计参考包（含第三方项目与其构建缓存），不参与应用源码检查
-  { ignores: ['node_modules/**', 'out/**', 'dist/**', 'release/**', 'design/**'] },
+  {
+    ignores: [
+      'node_modules/**',
+      'out/**',
+      'dist/**',
+      'release/**',
+      'design/**',
+      'installer/**/target/**',
+      'installer/**/payload/**'
+    ]
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended.map((config) => ({ ...config, files: ['**/*.{ts,tsx}'] })),
   {
@@ -62,6 +72,20 @@ export default tseslint.config(
     languageOptions: {
       globals: globals.node,
       sourceType: 'commonjs'
+    }
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: globals.node,
+      sourceType: 'module'
+    }
+  },
+  {
+    files: ['installer/ui/**/*.js'],
+    languageOptions: {
+      globals: globals.browser,
+      sourceType: 'script'
     }
   },
   prettier

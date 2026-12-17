@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LePic 安装程序</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <span class="orb orb-1"></span>
+      <span class="orb orb-2"></span>
+      <span class="orb orb-3"></span>
+      <span class="orb orb-4"></span>
+    </div>
+    <div class="window">
+      <aside class="sidebar">
+        <div class="brand-block" data-tauri-drag-region>
+          <img class="logo" src="assets/logo.png" alt="LePic" draggable="false" />
+          <div class="brand-name">LePic</div>
+          <div class="brand-tagline">壁纸收藏与浏览</div>
+          <div class="version-pill" id="versionPill">v0.0.0</div>
+        </div>
+        <div class="sidebar-foot">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 9.5-4.1-1.2-7-5.1-7-9.5V6l7-3z" />
+            <path d="M9.2 12.2l2 2 3.6-4" />
+          </svg>
+          <span id="sidebarFootText">安装到当前用户<br />无需管理员权限</span>
+        </div>
+      </aside>
+
+      <main class="content">
+        <header class="titlebar" data-tauri-drag-region>
+          <span class="titlebar-title" id="windowTitle" data-tauri-drag-region>安装程序</span>
+          <button id="closeBtn" class="icon-btn" type="button" aria-label="关闭窗口" title="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </header>
+
+        <section id="view-welcome" class="view is-active" aria-label="欢迎安装">
+          <h1 class="view-title">欢迎安装 LePic</h1>
+          <p class="view-lead">选择安装位置并确认选项，几秒钟即可完成。</p>
+
+          <div id="existingNotice" class="notice is-hidden">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l9 16H3L12 3z" />
+              <path d="M12 9v5M12 16.5v.5" />
+            </svg>
+            <span id="existingText"></span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="installDir">安装目录</label>
+            <div class="path-row">
+              <input
+                id="installDir"
+                class="path-input"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button id="browseBtn" class="btn btn-ghost" type="button">浏览…</button>
+            </div>
+            <p id="dirHint" class="hint"></p>
+          </div>
+
+          <div class="options" role="group" aria-label="安装选项">
+            <label class="check">
+              <input id="optDesktop" type="checkbox" checked />
+              <span class="check-box" aria-hidden="true"></span>
+              <span class="check-text">创建桌面快捷方式</span>
+            </label>
+            <label class="check">
+              <input id="optStartMenu" type="checkbox" checked />
+              <span class="check-box" aria-hidden="true"></span>
+              <span class="check-text">创建开始菜单快捷方式</span>
+            </label>
+            <label class="check">
+              <input id="optLaunch" type="checkbox" checked />
+              <span class="check-box" aria-hidden="true"></span>
+              <span class="check-text">安装完成后启动 LePic</span>
+            </label>
+          </div>
+
+          <footer class="actions">
+            <button id="cancelBtn" class="btn btn-ghost" type="button">取消</button>
+            <button id="installBtn" class="btn btn-primary" type="button">安装</button>
+          </footer>
+        </section>
+
+        <section id="view-uninstall-confirm" class="view" aria-label="确认卸载">
+          <h1 class="view-title">卸载 LePic</h1>
+          <p class="view-lead">将移除程序文件、快捷方式和卸载信息。</p>
+
+          <div class="notice is-keep">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 9.5-4.1-1.2-7-5.1-7-9.5V6l7-3z" />
+              <path d="M9.2 12.2l2 2 3.6-4" />
+            </svg>
+            <span>你的收藏、浏览历史与设置会保留在用户数据目录，不会被删除。</span>
+          </div>
+
+          <div id="uninstallRunningNotice" class="notice is-hidden">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l9 16H3L12 3z" />
+              <path d="M12 9v5M12 16.5v.5" />
+            </svg>
+            <span>检测到 LePic 正在运行，卸载时会自动关闭它。</span>
+          </div>
+
+          <div class="uninstall-target">
+            <span class="uninstall-label">安装位置</span>
+            <div class="path-chip" id="uninstallDir"></div>
+          </div>
+
+          <footer class="actions">
+            <button id="uninstallCancelBtn" class="btn btn-ghost" type="button">取消</button>
+            <button id="uninstallConfirmBtn" class="btn btn-danger" type="button">卸载</button>
+          </footer>
+        </section>
+
+        <section id="view-progress" class="view" aria-label="正在处理">
+          <h1 class="view-title" id="progressTitle">正在安装 LePic</h1>
+          <p class="view-lead" id="progressStage">准备安装…</p>
+          <div class="progress-wrap">
+            <div
+              class="progress-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="progressBar"
+            >
+              <span class="progress-fill" id="progressFill"></span>
+            </div>
+            <div class="progress-meta">
+              <span class="progress-percent" id="progressPercent">0%</span>
+              <span class="progress-detail" id="progressDetail">请稍候，不要关闭窗口</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-finish" class="view" aria-label="安装完成">
+          <div class="finish-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6.5 12.5l3.6 3.6 7.4-8" /></svg>
+          </div>
+          <h1 class="view-title" id="finishTitle">安装完成</h1>
+          <p class="view-lead" id="finishLead">LePic 已成功安装。</p>
+          <div class="path-chip" id="finishDir"></div>
+          <label class="check finish-check" id="finishLaunchRow">
+            <input id="finishLaunch" type="checkbox" checked />
+            <span class="check-box" aria-hidden="true"></span>
+            <span class="check-text">立即启动 LePic</span>
+          </label>
+          <footer class="actions">
+            <button id="finishBtn" class="btn btn-primary" type="button">完成</button>
+          </footer>
+        </section>
+
+        <section id="view-error" class="view" aria-label="安装失败">
+          <div class="error-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 7v6M12 16.5v.5" />
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+          </div>
+          <h1 class="view-title">安装未能完成</h1>
+          <p class="view-lead">你可以返回检查安装目录后重试。</p>
+          <div class="error-box" id="errorText"></div>
+          <footer class="actions">
+            <button id="errorCloseBtn" class="btn btn-ghost" type="button">关闭</button>
+            <button id="errorRetryBtn" class="btn btn-primary" type="button">返回重试</button>
+          </footer>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

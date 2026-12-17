@@ -1,0 +1,12 @@
+[package]
+name = "lepic-setup"
+version = "0.2.1"
+edition = "2021"
+description = "LePic 安装器单文件外壳：释放内嵌安装器与 WebView2Loader 并启动"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

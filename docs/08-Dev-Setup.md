@@ -133,6 +133,24 @@ pnpm dist
 - 安装目录不要放在中文路径下做首次验证，避免干扰排查
 - 每次发版前跑一遍 `09-Test-Cases.md` 的冒烟集
 
+### 7.1 自研安装器（Tauri v2）
+
+```powershell
+pnpm installer                          # 构建载荷 → 内嵌 → 卸载器 → 单文件外壳，并生成 latest.yml
+node scripts/build-installer.mjs --skip-app   # 复用已有 release/win-unpacked，仅重编安装器
+```
+
+产物：
+
+- `release/LePic-Setup x.y.z.exe`（单文件自研安装器，内嵌 app 压缩包与卸载器；Tauri v2 + WebView2 界面）
+- `release/latest.yml`（electron-updater 更新元数据；`app-update.yml` 打包时写入载荷 `resources/`）
+
+注意：
+
+- 需要 Rust 工具链；无 MSVC 时使用 `stable-x86_64-pc-windows-gnu`（构建脚本自动把 `~/.cargo/bin`、`~/.local/share/lepic-toolchain/shim`、`~/.local/share/lepic-toolchain/msys-mingw/mingw64/bin` 与 rust-mingw self-contained 加入 PATH）
+- windows-gnu 需要 `WebView2Loader.dll` 与 exe 同目录，构建脚本会从 cargo registry 的 `webview2-com-sys` 复制并打进单文件外壳；外壳首次运行释放到 `%LOCALAPPDATA%\lepic-installer\runtime`
+- 参数：`/S` 静默安装（可配 `/D=目录`）；`--updated [/S] [--force-run]` 供 electron-updater 自动更新调用
+
 ---
 
 ## 8. 常见问题
