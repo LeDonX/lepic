@@ -1,5 +1,4 @@
 import { useImageSnapshot } from '@renderer/hooks/useImageSnapshot';
-import { isSiteId } from '@shared/constants';
 import {
   downloadProgressRatio,
   downloadSource,
@@ -34,6 +33,9 @@ import { Icon } from './ui/Icon';
 import { ZoomLayer } from './ZoomLayer';
 
 const IDLE_HIDE_DELAY_MS = 2500;
+const BOTTOM_QUEUE_TRIGGER_PX = 90;
+const BOTTOM_QUEUE_KEEP_PX = 128;
+const QUEUE_HIDE_DELAY_MS = 180;
 
 export interface DetailOverlayProps {
   source: HTMLButtonElement | undefined;
@@ -92,24 +94,19 @@ export function DetailOverlay({
 }: DetailOverlayProps): ReactElement | null {
   const post = posts[index];
   const currentSite = post?.site;
-  /** 关注只支持 booru 站点；第三方图库没有标签体系 */
-  const followSite = isSiteId(currentSite) ? currentSite : undefined;
   const currentPostId = post?.id;
   /** DR-104：查看器只加载预览图，原图仅在下载时获取 */
   const sample = useImageSnapshot(post?.sampleUrl ?? '');
   const [transform, setTransform] = useState<ViewerTransform>(resetViewerTransform);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [queueOpen, setQueueOpen] = useState(false);
+  const [queuePinned, setQueuePinned] = useState(false);
+  const [queueHover, setQueueHover] = useState(false);
   const [variantMenuPostId, setVariantMenuPostId] = useState<number | null>(null);
   const [chromeIdle, setChromeIdle] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<DownloadNotice | null>(null);
   const [downloadError, setDownloadError] = useState<{ postId: number; message: string } | null>(
     null
   );
-  /** 07 DR-069：查看器内关注标签；集合按当前站点加载 */
-  const [followedTags, setFollowedTags] = useState<ReadonlySet<string>>(() => new Set());
-  const [followPendingTag, setFollowPendingTag] = useState<string | null>(null);
-  const [followError, setFollowError] = useState<{ postId: number; message: string } | null>(null);
   /** DR-050：当前图片已完成的任务，存在时右下角展示打开文件夹与重新下载 */
   const [downloadedTask, setDownloadedTask] = useState<{
     postId: number;
@@ -118,11 +115,15 @@ export function DetailOverlay({
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
+  const dockToolbarRef = useRef<HTMLDivElement | null>(null);
   const animationRef = useRef<Animation | null>(null);
   const backdropAnimationRef = useRef<Animation | null>(null);
   const closingRef = useRef(false);
   const idleTimerRef = useRef<number | null>(null);
+  const queueHideTimerRef = useRef<number | null>(null);
   const pointerInChromeRef = useRef(false);
+  const pointerInQueueRef = useRef(false);
+  const queueHoverRef = useRef(false);
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const variantsOpen = post !== undefined && variantMenuPostId === post.id;
@@ -155,6 +156,34 @@ export function DetailOverlay({
     return clearIdleTimer;
   }, [clearIdleTimer, scheduleIdleTimer]);
 
+  const clearQueueHideTimer = useCallback((): void => {
+    if (queueHideTimerRef.current !== null) {
+      window.clearTimeout(queueHideTimerRef.current);
+      queueHideTimerRef.current = null;
+    }
+  }, []);
+
+  const showQueueHover = useCallback((): void => {
+    clearQueueHideTimer();
+    if (!queueHoverRef.current) {
+      queueHoverRef.current = true;
+      setQueueHover(true);
+    }
+  }, [clearQueueHideTimer]);
+
+  const scheduleQueueHide = useCallback((): void => {
+    if (queueHideTimerRef.current !== null) return;
+    queueHideTimerRef.current = window.setTimeout(() => {
+      queueHideTimerRef.current = null;
+      if (!pointerInQueueRef.current) {
+        queueHoverRef.current = false;
+        setQueueHover(false);
+      }
+    }, QUEUE_HIDE_DELAY_MS);
+  }, []);
+
+  useEffect(() => clearQueueHideTimer, [clearQueueHideTimer]);
+
   const handleChromePointerEnter = useCallback((): void => {
     pointerInChromeRef.current = true;
     clearIdleTimer();
@@ -166,15 +195,49 @@ export function DetailOverlay({
     scheduleIdleTimer();
   }, [scheduleIdleTimer]);
 
+  const handleQueuePointerEnter = useCallback((): void => {
+    pointerInQueueRef.current = true;
+    handleChromePointerEnter();
+    showQueueHover();
+  }, [handleChromePointerEnter, showQueueHover]);
+
+  const handleQueuePointerLeave = useCallback((): void => {
+    pointerInQueueRef.current = false;
+    handleChromePointerLeave();
+  }, [handleChromePointerLeave]);
+
   const handleOverlayPointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>): void => {
       const last = lastPointerRef.current;
       if (last !== null && last.x === event.clientX && last.y === event.clientY) return;
       lastPointerRef.current = { x: event.clientX, y: event.clientY };
       wakeChrome();
+
+      const overlayRect = event.currentTarget.getBoundingClientRect();
+      const fromBottom = overlayRect.bottom - event.clientY;
+      const dockRect = dockToolbarRef.current?.getBoundingClientRect();
+      const nearDock =
+        dockRect !== undefined &&
+        event.clientX >= dockRect.left - 12 &&
+        event.clientX <= dockRect.right + 12 &&
+        event.clientY >= dockRect.top - 12 &&
+        event.clientY <= dockRect.bottom + 12;
+      const threshold = queueHoverRef.current ? BOTTOM_QUEUE_KEEP_PX : BOTTOM_QUEUE_TRIGGER_PX;
+
+      if (pointerInQueueRef.current || (!nearDock && fromBottom <= threshold)) {
+        showQueueHover();
+      } else if (queueHoverRef.current) {
+        scheduleQueueHide();
+      }
     },
-    [wakeChrome]
+    [scheduleQueueHide, showQueueHover, wakeChrome]
   );
+
+  const handleOverlayPointerLeave = useCallback((): void => {
+    if (!pointerInQueueRef.current && queueHoverRef.current) {
+      scheduleQueueHide();
+    }
+  }, [scheduleQueueHide]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -208,6 +271,7 @@ export function DetailOverlay({
     if (closingRef.current) return;
     closingRef.current = true;
     clearIdleTimer();
+    clearQueueHideTimer();
     delete document.documentElement.dataset['detailOpen'];
     const finish = (): void => {
       onClose();
@@ -256,7 +320,7 @@ export function DetailOverlay({
     });
     animationRef.current = animation;
     void animation.finished.then(finish, () => undefined);
-  }, [clearIdleTimer, onClose, source]);
+  }, [clearIdleTimer, clearQueueHideTimer, onClose, source]);
 
   // 下载格式二级菜单：点击外部或按 Esc 优先收起菜单
   useEffect(() => {
@@ -306,58 +370,6 @@ export function DetailOverlay({
       window.clearTimeout(timer);
     };
   }, [currentSite, currentPostId]);
-
-  // DR-069：切站时重读关注标签，只影响按钮文案，失败静默
-  useEffect(() => {
-    if (followSite === undefined) return;
-    let active = true;
-    void (async () => {
-      try {
-        const result = await window.booru.listFollows({ site: followSite });
-        if (!active || !result.ok) return;
-        setFollowedTags(new Set(result.data.map((item) => item.tag)));
-      } catch {
-        // 关注状态读取失败不阻断查看器
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [followSite]);
-
-  // DR-069：标签关注入口；成功后立即切换为「已关注」，首次拉取失败给出内联提示
-  const handleFollowTag = useCallback(
-    (name: string): void => {
-      if (post === undefined) return;
-      const target = post;
-      if (!isSiteId(target.site)) return;
-      const site = target.site;
-      setFollowPendingTag(name);
-      setFollowError(null);
-      void (async () => {
-        try {
-          const result = await window.booru.addFollow({ site, tag: name });
-          if (!result.ok) {
-            setFollowError({ postId: target.id, message: result.error.message });
-            return;
-          }
-          setFollowedTags((current) => {
-            const next = new Set(current);
-            next.add(result.data.subscription.tag);
-            return next;
-          });
-          if (result.data.warning !== null) {
-            setFollowError({ postId: target.id, message: result.data.warning });
-          }
-        } catch {
-          setFollowError({ postId: target.id, message: '关注失败' });
-        } finally {
-          setFollowPendingTag(null);
-        }
-      })();
-    },
-    [post]
-  );
 
   // 02 §5.3 / T-23：D 键与右下角按钮共用同一入队逻辑，进度与结果在右下角提示
   const handleDownload = useCallback(
@@ -547,7 +559,7 @@ export function DetailOverlay({
         case 'Q':
           if (hasModifier) break;
           event.preventDefault();
-          setQueueOpen((current) => !current);
+          setQueuePinned((current) => !current);
           break;
         default:
           break;
@@ -592,8 +604,9 @@ export function DetailOverlay({
   const hasDownloadFeedback = downloadStatus !== null || downloadFailure !== null;
 
   const isZoomed = transform.zoom > 1.001;
+  const queueVisible = posts.length > 0 && (queuePinned || (queueHover && !chromeIdle));
   const hideDockOnIdle =
-    chromeIdle && !infoOpen && !queueOpen && !variantsOpen && !hasDownloadFeedback;
+    chromeIdle && !infoOpen && !queuePinned && !variantsOpen && !hasDownloadFeedback;
 
   const handleSelectIndex = (target: number): void => {
     setTransform(resetViewerTransform());
@@ -623,10 +636,11 @@ export function DetailOverlay({
       aria-modal="true"
       aria-label="图片详情"
       data-info={infoOpen ? 'true' : undefined}
-      data-queue={queueOpen ? 'true' : undefined}
+      data-queue={queueVisible ? 'true' : undefined}
       data-idle={chromeIdle ? 'true' : undefined}
       data-dock-idle={hideDockOnIdle ? 'true' : undefined}
       onPointerMove={handleOverlayPointerMove}
+      onPointerLeave={handleOverlayPointerLeave}
       onPointerDown={wakeChrome}
       onWheel={wakeChrome}
       onFocusCapture={wakeChrome}
@@ -732,16 +746,20 @@ export function DetailOverlay({
             <Icon name="right" />
           </button>
 
-          {/* 底部胶片队列（可与信息栏共存） */}
-          {queueOpen ? (
-            <div
-              className={styles.queueSlot}
-              onPointerEnter={handleChromePointerEnter}
-              onPointerLeave={handleChromePointerLeave}
-            >
-              <DetailQueue posts={posts} index={index} onSelect={handleSelectIndex} />
-            </div>
-          ) : null}
+          {/* 底部悬浮胶片队列：光标靠近底部浮出或由 Q 键固定，直接浮在图片上方 */}
+          <div
+            className={styles.queueSlot}
+            data-open={queueVisible ? 'true' : 'false'}
+            onPointerEnter={handleQueuePointerEnter}
+            onPointerLeave={handleQueuePointerLeave}
+          >
+            <DetailQueue
+              posts={posts}
+              index={index}
+              visible={queueVisible}
+              onSelect={handleSelectIndex}
+            />
+          </div>
 
           {/* 右下角舒适区栈：自适应信息卡片 + 下载状态 + 操作坞 */}
           <div
@@ -750,17 +768,7 @@ export function DetailOverlay({
             onPointerEnter={handleChromePointerEnter}
             onPointerLeave={handleChromePointerLeave}
           >
-            <DetailInfoPanel
-              expanded={infoOpen}
-              post={post}
-              onTagSearch={onTagSearch}
-              onFollowTag={handleFollowTag}
-              followedTags={followedTags}
-              followPendingTag={followPendingTag}
-              followError={
-                followError !== null && followError.postId === post.id ? followError.message : null
-              }
-            />
+            <DetailInfoPanel expanded={infoOpen} post={post} onTagSearch={onTagSearch} />
 
             {hasDownloadFeedback ? (
               <div
@@ -780,7 +788,7 @@ export function DetailOverlay({
               </div>
             ) : null}
 
-            <div className={styles.dock} role="toolbar" aria-label="图片操作">
+            <div ref={dockToolbarRef} className={styles.dock} role="toolbar" aria-label="图片操作">
               <FavoriteButton
                 key={`${post.site}:${post.id}`}
                 className={styles.dockIconButton}
@@ -918,11 +926,11 @@ export function DetailOverlay({
               <IconButton
                 className={styles.dockIconButton}
                 variant="ghost"
-                aria-label="缩略图队列"
-                title="缩略图队列 (Q)"
-                aria-pressed={queueOpen}
-                aria-expanded={queueOpen}
-                onClick={() => setQueueOpen((current) => !current)}
+                aria-label="固定缩略图队列"
+                title={queuePinned ? '取消固定队列 (Q)' : '固定缩略图队列 (Q)'}
+                aria-pressed={queuePinned}
+                aria-expanded={queueVisible}
+                onClick={() => setQueuePinned((current) => !current)}
               >
                 <Icon name="queue" />
               </IconButton>

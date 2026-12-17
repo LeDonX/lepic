@@ -2,6 +2,7 @@ import type { DownloadProgressEvent } from '@shared/downloads';
 import type {
   BooruApi,
   FollowsUpdatedEvent,
+  HistoryDirection,
   ImageProgress,
   SettingsDestinationChangedEvent,
   ViewsUpdatedEvent,
@@ -34,6 +35,15 @@ const api: BooruApi = {
     ipcRenderer.on(IPC_CHANNELS.windowState, handler);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.windowState, handler);
+    };
+  },
+  onHistoryNavigate: (listener) => {
+    const handler = (_event: IpcRendererEvent, direction: HistoryDirection): void => {
+      listener(direction);
+    };
+    ipcRenderer.on(IPC_CHANNELS.historyNavigate, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.historyNavigate, handler);
     };
   },
   searchPosts: (input) => ipcRenderer.invoke(IPC_CHANNELS.postsSearch, input),

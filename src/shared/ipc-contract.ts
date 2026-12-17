@@ -73,8 +73,12 @@ export const IPC_CHANNELS = {
   windowMinimize: 'window:minimize',
   windowToggleMaximize: 'window:toggleMaximize',
   windowClose: 'window:close',
-  windowState: 'window:state'
+  windowState: 'window:state',
+  historyNavigate: 'history:navigate'
 } as const;
+
+/** 鼠标侧键前进 / 后退命令 */
+export type HistoryDirection = 'back' | 'forward';
 
 /** 10 §4.3 / DR-017：完全自绘窗口的状态，最大化 / 焦点 / 全屏变化时广播 */
 export interface WindowState {
@@ -224,6 +228,8 @@ export interface BooruApi {
   toggleMaximizeWindow(): Promise<Result<boolean>>;
   closeWindow(): Promise<Result<null>>;
   onWindowState(listener: (state: WindowState) => void): () => void;
+  /** 鼠标侧键前进 / 后退（主进程 app-command 与渲染层鼠标事件统一接入） */
+  onHistoryNavigate(listener: (direction: HistoryDirection) => void): () => void;
   searchPosts(input: PostsSearchInput): Promise<Result<PostPage>>;
   listRankings(input: PostsRankingsInput): Promise<Result<PostPage>>;
   /** 03 §7 / DR-076：每日壁纸，固定返回最近 8 天 */

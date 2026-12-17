@@ -7,7 +7,9 @@ import { ErrorState } from '@renderer/components/ErrorState';
 import { HomeToolbar } from '@renderer/components/HomeToolbar';
 import { MasonryGrid } from '@renderer/components/MasonryGrid';
 import { SearchBar } from '@renderer/components/SearchBar';
-import { type AnySiteId, isProviderSiteId } from '@shared/constants';
+import { Button } from '@renderer/components/ui/Button';
+import { Icon } from '@renderer/components/ui/Icon';
+import { type AnySiteId, isProviderSiteId, isSiteId } from '@shared/constants';
 import {
   describeBatchSummary,
   enqueueDownloadBatch,
@@ -16,6 +18,7 @@ import {
   shouldConfirmBatch
 } from '@shared/download-batch';
 import type { AppError, Result } from '@shared/errors';
+import type { HistoryDirection } from '@shared/ipc-contract';
 import type { Post, PostPage } from '@shared/models';
 import { mergePosts } from '@shared/posts';
 import { hasProviderKey, type ProvidersConfig } from '@shared/providers';
@@ -30,6 +33,7 @@ import {
 } from '@shared/rankings';
 import { postSelectionKey, selectKeyRange, toggleSelectionKey } from '@shared/selection';
 import { homeFeedFor, SITE_LABELS, siteSupports, sitesWithCapability } from '@shared/sites';
+import { normalizeFollowTag } from '@shared/subscriptions';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -42,6 +46,21 @@ interface PagePayload {
 
 /** DR-085：首页（空查询）与关键词搜索共用同一套分页与渲染状态 */
 type FeedMode = 'search' | 'home';
+
+/** 标签跳转前的页面快照，供「返回」无请求恢复 */
+interface FeedSnapshot {
+  site: AnySiteId;
+  mode: FeedMode;
+  query: string;
+  period: RankingPeriod;
+  posts: Post[];
+  loadedPage: number;
+  hasMore: boolean;
+  blacklistFiltered: number;
+  viewedIds: ReadonlySet<number>;
+  favoriteIds: ReadonlySet<number>;
+  tagView: string | null;
+}
 
 /** 只追加已看 id，避免无新 id 时改引用触发多余渲染 */
 function withViewedIds(previous: ReadonlySet<number>, ids: readonly number[]): ReadonlySet<number> {
@@ -113,6 +132,18 @@ export function SearchPage(): ReactElement {
   const [batchError, setBatchError] = useState<string | null>(null);
   // 非空时表示待确认的批量目标（>50 张才进入，DR-038）
   const [pendingBatch, setPendingBatch] = useState<Post[] | null>(null);
+  // 点击详情标签后进入的标签视图：展示标签名、关注按钮与返回入口
+  const [tagView, setTagView] = useState<string | null>(null);
+  const [followedTags, setFollowedTags] = useState<ReadonlySet<string>>(() => new Set());
+  const [followPending, setFollowPending] = useState(false);
+  const [followError, setFollowError] = useState<string | null>(null);
+  const [followNotice, setFollowNotice] = useState<string | null>(null);
+  const historyRef = useRef<{ back: FeedSnapshot[]; forward: FeedSnapshot[] }>({
+    back: [],
+    forward: []
+  });
+  const lastHistoryNavRef = useRef<{ direction: HistoryDirection; at: number } | null>(null);
+  const dispatchHistoryNavRef = useRef<(direction: HistoryDirection) => void>(() => undefined);
 
   // 请求序号用于丢弃过期响应；loadingRef 保证触底事件不会并发起重复请求
   const requestSeq = useRef(0);
@@ -561,6 +592,7 @@ export function SearchPage(): ReactElement {
     if (loadingRef.current) return;
     // DR-085：空查询返回站点首页（日榜 / 热门），其余站点保持原行为
     if (trimmed === '' && homeFeedFor(site) === null) return;
+    clearTagNavigation();
     setSubmittedQuery(trimmed);
     void runSearch(trimmed, site, trimmed === '' ? 'home' : 'search');
   };
@@ -576,6 +608,7 @@ export function SearchPage(): ReactElement {
     setPeriod(resetPeriod);
     // 清空已提交查询，避免随后的翻页/筛选把旧关键词带到新站点
     setSubmittedQuery('');
+    clearTagNavigation();
     setViewerIndex(null);
     setSelectMode(false);
     setContextMenu(null);
@@ -595,6 +628,7 @@ export function SearchPage(): ReactElement {
     periodRef.current = next;
     setPeriod(next);
     setSubmittedQuery('');
+    clearTagNavigation();
     void runSearch('', site, 'home');
   };
 
@@ -629,13 +663,193 @@ export function SearchPage(): ReactElement {
     if (nextPost !== undefined) markViewed(nextPost);
   };
 
+  // 关注只支持 booru 站点；标签需符合关注标签归一化规则
+  const followSite = isSiteId(site) ? site : undefined;
+  const followTarget = tagView === null ? null : normalizeFollowTag(tagView);
+  const followFollowed = followTarget !== null && followedTags.has(followTarget);
+
+  // 进入标签视图或切站时读取已关注集合，并随关注变更事件同步
+  useEffect(() => {
+    if (tagView === null || followSite === undefined) return;
+    let active = true;
+    const loadFollows = async (): Promise<void> => {
+      try {
+        const result = await window.booru.listFollows({ site: followSite });
+        if (!active || !result.ok) return;
+        setFollowedTags(new Set(result.data.map((item) => item.tag)));
+      } catch {
+        // 关注状态读取失败只影响按钮文案，不阻断标签结果
+      }
+    };
+    void loadFollows();
+    const unsubscribe = window.booru.onFollowsUpdated((event) => {
+      if (event.site === followSite) void loadFollows();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [followSite, tagView]);
+
+  const captureViewSnapshot = (): FeedSnapshot => ({
+    site,
+    mode: feedMode,
+    query: submittedQuery,
+    period: periodRef.current,
+    posts: postsRef.current,
+    loadedPage,
+    hasMore,
+    blacklistFiltered,
+    viewedIds: viewedRef.current,
+    favoriteIds: favoriteRef.current,
+    tagView
+  });
+
+  const restoreViewSnapshot = (snapshot: FeedSnapshot): void => {
+    requestSeq.current += 1;
+    pagingErrorRef.current = false;
+    loadingRef.current = false;
+    setLoading(false);
+    setError(null);
+    setSite(snapshot.site);
+    setFeedMode(snapshot.mode);
+    setSubmittedQuery(snapshot.query);
+    periodRef.current = snapshot.period;
+    setPeriod(snapshot.period);
+    postsRef.current = snapshot.posts;
+    setPosts(snapshot.posts);
+    setLoadedPage(snapshot.loadedPage);
+    setHasMore(snapshot.hasMore);
+    setBlacklistFiltered(snapshot.blacklistFiltered);
+    updateViewed(() => snapshot.viewedIds);
+    updateFavorites(() => snapshot.favoriteIds);
+    setTagView(snapshot.tagView);
+    setViewerIndex(null);
+    setSelectMode(false);
+    setContextMenu(null);
+    clearSelection();
+    setBatchNotice(null);
+    setBatchError(null);
+    setPendingBatch(null);
+    setFollowError(null);
+    setFollowNotice(null);
+  };
+
+  const clearTagNavigation = (): void => {
+    historyRef.current = { back: [], forward: [] };
+    setTagView(null);
+    setFollowError(null);
+    setFollowNotice(null);
+  };
+
   const handleTagSearch = (name: string): void => {
     setViewerIndex(null);
     const trimmed = name.trim();
     if (trimmed === '') return;
+    historyRef.current.back.push(captureViewSnapshot());
+    // 新跳转后旧的前进记录失效，与浏览器前进后退语义一致
+    historyRef.current.forward = [];
+    setTagView(trimmed);
+    setFollowError(null);
+    setFollowNotice(null);
     // 从查看器发起新查询时无条件重置列表，同时作废旧的在途翻页请求
     setSubmittedQuery(trimmed);
-    void runSearch(trimmed, site);
+    void runSearch(trimmed, site, 'search');
+  };
+
+  const handleTagBack = (): void => {
+    const snapshot = historyRef.current.back.pop();
+    if (snapshot === undefined) return;
+    historyRef.current.forward.push(captureViewSnapshot());
+    restoreViewSnapshot(snapshot);
+  };
+
+  const handleTagForward = (): void => {
+    const snapshot = historyRef.current.forward.pop();
+    if (snapshot === undefined) return;
+    historyRef.current.back.push(captureViewSnapshot());
+    restoreViewSnapshot(snapshot);
+  };
+
+  // 每次提交后刷新稳定分发器，供全局鼠标监听调用最新前进/后退逻辑
+  useEffect(() => {
+    dispatchHistoryNavRef.current = (direction: HistoryDirection): void => {
+      const now = Date.now();
+      const last = lastHistoryNavRef.current;
+      // 主进程 app-command 与渲染层 mouseup 可能同时命中同一次侧键，短时间内去重
+      if (last !== null && last.direction === direction && now - last.at < 100) return;
+      lastHistoryNavRef.current = { direction, at: now };
+      if (direction === 'back') handleTagBack();
+      else handleTagForward();
+    };
+  });
+
+  // 鼠标侧键前进 / 后退：Windows 经主进程 app-command 转发，其余平台兜底监听 mouseup
+  useEffect(() => {
+    const handleMouseUp = (event: globalThis.MouseEvent): void => {
+      if (event.button === 3) {
+        event.preventDefault();
+        dispatchHistoryNavRef.current('back');
+      } else if (event.button === 4) {
+        event.preventDefault();
+        dispatchHistoryNavRef.current('forward');
+      }
+    };
+    window.addEventListener('mouseup', handleMouseUp);
+    const unsubscribe = window.booru.onHistoryNavigate((direction) => {
+      dispatchHistoryNavRef.current(direction);
+    });
+    return () => {
+      window.removeEventListener('mouseup', handleMouseUp);
+      unsubscribe();
+    };
+  }, []);
+
+  const handleToggleFollow = (): void => {
+    if (followSite === undefined || followTarget === null || followPending) return;
+    const targetSite = followSite;
+    const tag = followTarget;
+    const followed = followFollowed;
+    setFollowPending(true);
+    setFollowError(null);
+    setFollowNotice(null);
+    void (async () => {
+      try {
+        if (followed) {
+          const result = await window.booru.removeFollow({ site: targetSite, tag });
+          if (!result.ok) {
+            setFollowError(result.error.message);
+            return;
+          }
+          setFollowedTags((current) => {
+            const next = new Set(current);
+            next.delete(tag);
+            return next;
+          });
+          setFollowNotice(`已取消关注 ${tag}`);
+          return;
+        }
+        const result = await window.booru.addFollow({ site: targetSite, tag });
+        if (!result.ok) {
+          setFollowError(result.error.message);
+          return;
+        }
+        setFollowedTags((current) => {
+          const next = new Set(current);
+          next.add(result.data.subscription.tag);
+          return next;
+        });
+        setFollowNotice(
+          result.data.warning !== null
+            ? result.data.warning
+            : `已关注 ${result.data.subscription.tag}，拉取 ${result.data.newPosts} 张`
+        );
+      } catch {
+        setFollowError(followed ? '取消关注失败' : '添加关注失败');
+      } finally {
+        setFollowPending(false);
+      }
+    })();
   };
 
   // T-40 / DR-096：无榜单能力的站点（wallhaven）四项常显但禁用
@@ -682,6 +896,64 @@ export function SearchPage(): ReactElement {
         period={period}
         onPeriodChange={applyPeriod}
       />
+
+      {tagView !== null ? (
+        <section className={styles.tagHeader} aria-label="标签视图">
+          <Button
+            size="sm"
+            variant="ghost"
+            type="button"
+            className={styles.tagBack}
+            onClick={handleTagBack}
+          >
+            <Icon name="back" />
+            返回
+          </Button>
+          <span className={styles.tagDivider} aria-hidden="true" />
+          <span className={styles.tagGlyph} aria-hidden="true">
+            #
+          </span>
+          <div className={styles.tagHeading}>
+            <span className={styles.tagEyebrow}>标签</span>
+            <h2 className={styles.tagTitle} title={tagView}>
+              {tagView}
+            </h2>
+          </div>
+          <div className={styles.tagTrailing}>
+            {followError !== null ? (
+              <p className={styles.tagNoticeError} role="alert">
+                {followError}
+              </p>
+            ) : followNotice !== null ? (
+              <p className={styles.tagNotice} role="status">
+                {followNotice}
+              </p>
+            ) : null}
+            <Button
+              size="sm"
+              variant={followFollowed ? 'secondary' : 'primary'}
+              type="button"
+              className={styles.tagFollow}
+              data-followed={followFollowed ? 'true' : undefined}
+              loading={followPending}
+              disabled={followSite === undefined || followTarget === null}
+              title={
+                followSite === undefined
+                  ? '仅 booru 站点支持关注标签'
+                  : followTarget === null
+                    ? '该标签无法关注'
+                    : followFollowed
+                      ? '取消关注'
+                      : '关注该标签，新作品会出现在关注动态'
+              }
+              onClick={handleToggleFollow}
+            >
+              {!followPending ? <Icon name={followFollowed ? 'check' : 'plus'} /> : null}
+              {followFollowed ? '已关注' : '关注'}
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {hasHints ? (
         <div className={styles.hints}>

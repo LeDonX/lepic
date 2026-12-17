@@ -149,6 +149,16 @@ function createMainWindow(): void {
   window.on('leave-full-screen', updateFrame);
   window.webContents.on('did-finish-load', pushWindowState);
 
+  // 鼠标侧键（X1 后退 / X2 前进）在 Windows 上由 Chromium 转成 app-command，转发给渲染层处理
+  window.on('app-command', (_event, command) => {
+    if (window.webContents.isDestroyed()) return;
+    if (command === 'browser-backward') {
+      window.webContents.send(IPC_CHANNELS.historyNavigate, 'back');
+    } else if (command === 'browser-forward') {
+      window.webContents.send(IPC_CHANNELS.historyNavigate, 'forward');
+    }
+  });
+
   window.once('ready-to-show', () => {
     // 先最大化再显示，避免窗口模式闪现一帧
     if (savedWindowState.maximized) window.maximize();

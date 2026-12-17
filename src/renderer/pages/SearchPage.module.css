@@ -6,3 +6,210 @@
   gap: var(--space-1);
   min-width: 0;
 }
+
+/* 点击详情标签跳转后的标签视图头部：玻璃胶囊条，承接种丸与液态玻璃风格 */
+.tagHeader {
+  position: relative;
+  display: flex;
+  flex: none;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 6px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.12) 46%, rgba(185, 221, 255, 0.26)),
+    var(--glass-surface);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 6px 18px rgba(76, 84, 110, 0.1);
+  animation: tagHeaderIn var(--motion-base) var(--ease-out);
+}
+
+/* 左侧柔光晕，呼应全局环境光斑，不干扰文字阅读 */
+.tagHeader::before {
+  content: '';
+  position: absolute;
+  top: -70%;
+  bottom: -70%;
+  left: -6%;
+  width: 34%;
+  background: radial-gradient(closest-side, rgba(151, 203, 255, 0.42), transparent);
+  pointer-events: none;
+}
+
+.tagHeader > * {
+  position: relative;
+}
+
+.tagBack.tagBack {
+  flex: none;
+  min-height: 34px;
+  padding-inline: 8px 12px;
+  gap: 5px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.tagBack.tagBack:hover:not(:disabled) {
+  background-color: var(--primary-weak);
+}
+
+.tagBack svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tagDivider {
+  width: 1px;
+  height: 24px;
+  flex: none;
+  background: linear-gradient(180deg, transparent, var(--border) 22%, var(--border) 78%, transparent);
+}
+
+.tagGlyph {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: 11px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.82), rgba(185, 221, 255, 0.55));
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 2px 6px rgba(42, 111, 159, 0.14);
+  color: var(--primary-text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tagHeading {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tagEyebrow {
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+}
+
+.tagTitle {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--text-title);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagTrailing {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.tagNotice,
+.tagNoticeError {
+  min-width: 0;
+  max-width: 260px;
+  margin: 0;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagNotice {
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+
+.tagNoticeError {
+  border: 1px solid rgba(229, 72, 77, 0.3);
+  background: rgba(229, 72, 77, 0.08);
+  color: var(--danger);
+}
+
+.tagFollow {
+  flex: none;
+  min-width: 88px;
+  gap: 5px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.tagFollow svg {
+  width: 15px;
+  height: 15px;
+}
+
+.tagFollow.tagFollow[data-followed='true'] {
+  border-color: transparent;
+  background-color: var(--primary-weak);
+  box-shadow: none;
+  color: var(--primary-text);
+}
+
+.tagFollow.tagFollow[data-followed='true']:hover:not(:disabled) {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+@keyframes tagHeaderIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 窄窗口下压缩留白，仍保持返回、标签名与关注按钮单行可见 */
+@media (max-width: 900px) {
+  .tagHeader {
+    gap: 6px;
+    padding-right: 8px;
+  }
+
+  .tagGlyph {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .tagTitle {
+    font-size: var(--text-base);
+  }
+
+  .tagNotice,
+  .tagNoticeError {
+    max-width: 160px;
+  }
+}
