@@ -118,67 +118,119 @@
   color: var(--on-primary);
 }
 
-/* 左右翻页箭头浮在画布边缘 */
+/* 左右翻页箭头：默认居中在图片与边界之间，进入两侧留白区时磁吸弧线追随光标 */
 .navButton {
   position: absolute;
-  top: 50%;
+  top: 0;
+  left: 0;
   z-index: 20;
   display: grid;
   width: 40px;
   height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   place-items: center;
-  transform: translateY(-50%);
+  color: var(--text-primary);
+  cursor: pointer;
+  transform: translate3d(32px, 50vh, 0) translate(-50%, -50%);
+  will-change: transform;
+  transition: color var(--motion-fast) ease-out;
+}
+
+.navButtonSurface {
+  position: absolute;
+  inset: 0;
   border: 1px solid var(--glass-border);
   border-radius: 50%;
   background: var(--glass-control) var(--glass-surface-strong);
   box-shadow: var(--glass-control-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(155%);
-  color: var(--text-primary);
-  cursor: pointer;
+  pointer-events: none;
   opacity: 1;
+  will-change: transform;
   transition:
     opacity 150ms ease-out,
-    color var(--motion-fast) ease-out,
     background-color var(--motion-fast) ease-out,
-    top var(--motion-base) var(--ease-out),
-    right var(--motion-base) var(--ease-out);
+    border-color var(--motion-fast) ease-out,
+    box-shadow 220ms ease-out,
+    filter 100ms ease-out;
+}
+
+.navButton[data-following='true']:not(:disabled) .navButtonSurface {
+  border-color: var(--glass-highlight);
+  box-shadow:
+    var(--glass-control-shadow),
+    0 8px 24px rgba(35, 45, 67, 0.16);
+}
+
+.navButtonIcon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 1;
+  will-change: transform;
+  transition: opacity 150ms ease-out;
 }
 
 .navButton:hover:not(:disabled) {
-  background-color: var(--primary);
   color: var(--on-primary);
 }
 
+.navButton:hover:not(:disabled) .navButtonSurface {
+  background-color: var(--primary);
+  border-color: transparent;
+}
+
+.navButton:active:not(:disabled) .navButtonSurface {
+  filter: brightness(0.95);
+}
+
+.navButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .navButton:disabled {
-  opacity: 0.22;
   cursor: not-allowed;
 }
 
-.navButton[data-direction='previous'] {
-  left: var(--space-3);
-}
-
-.navButton[data-direction='next'] {
-  right: var(--space-3);
+.navButton:disabled .navButtonSurface,
+.navButton:disabled .navButtonIcon {
+  opacity: 0.22;
 }
 
 .overlay[data-info='true'] {
   --detail-queue-guard: 332px;
 }
 
-.overlay[data-info='true'] .navButton[data-direction='next'] {
-  right: calc(var(--detail-info-width) + var(--space-4) + var(--space-3));
-}
-
-/* 静止 2.5s 自动淡出顶部栏、翻页箭头与（空闲时的）右下角操作坞 */
+/* 静止 2.5s 自动淡出：透明度只加在玻璃本体上，避免外层容器形成 Backdrop Root 导致磨玻璃闪现 */
 .overlay[data-idle='true'] .topBar,
 .overlay[data-idle='true'] .navButton,
-.overlay[data-dock-idle='true'] .dockSlot {
-  opacity: 0;
+.overlay[data-dock-idle='true'] .dockSlot,
+.overlay[data-dock-idle='true'] .dockSlot > * {
   pointer-events: none;
+}
+
+.overlay[data-idle='true'] .topBar,
+.overlay[data-idle='true'] .navButtonSurface,
+.overlay[data-idle='true'] .navButtonIcon,
+.overlay[data-dock-idle='true'] .dock,
+.overlay[data-dock-idle='true'] .dockNotice {
+  opacity: 0;
+  transition: opacity 320ms ease-out;
+}
+
+.overlay[data-idle='true'] .navButtonSurface {
   transition:
     opacity 320ms ease-out,
-    right var(--motion-base) var(--ease-out);
+    background-color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    box-shadow 220ms ease-out,
+    filter 100ms ease-out;
 }
 
 /* 画布始终保持完整尺寸：信息卡与底部队列浮在图片上方，不挤压画面 */
@@ -344,8 +396,6 @@
   justify-content: flex-end;
   gap: var(--space-2);
   pointer-events: none;
-  opacity: 1;
-  transition: opacity 150ms ease-out;
 }
 
 .dockSlot > * {
@@ -364,6 +414,8 @@
   background: var(--glass-surface-strong);
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(155%);
+  opacity: 1;
+  transition: opacity 150ms ease-out;
 }
 
 .dockStatus {
@@ -393,6 +445,8 @@
   background: var(--glass-control) var(--glass-surface-strong);
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  opacity: 1;
+  transition: opacity 150ms ease-out;
 }
 
 .dock .dockIconButton {
@@ -827,7 +881,7 @@
   text-decoration: underline;
 }
 
-/* 底部悬浮胶片队列：居中浮在图片下方，支持进出场微动效与滑轮横滑 */
+/* 底部悬浮胶片队列：居中浮在图片下方，透明与缩放过渡直接落在 .queue 本体，避免父级 Backdrop Root 阻断磨玻璃 */
 .queueSlot {
   position: absolute;
   bottom: var(--space-4);
@@ -837,24 +891,14 @@
   max-width: min(640px, calc(100% - 2 * var(--detail-queue-guard)));
   justify-content: center;
   pointer-events: none;
-  opacity: 0;
-  transform: translateX(-50%) translateY(14px) scale(0.96);
-  transition:
-    opacity 180ms ease-out,
-    transform 240ms cubic-bezier(0.22, 1.15, 0.36, 1),
-    max-width var(--motion-base) var(--ease-out);
-}
-
-.queueSlot[data-open='true'] {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0) scale(1);
+  transform: translateX(-50%);
+  transition: max-width var(--motion-base) var(--ease-out);
 }
 
 .queue {
   position: relative;
   display: flex;
   max-width: 100%;
-  overflow: hidden;
   border: 1px solid var(--glass-border);
   border-radius: 20px;
   background: var(--glass-panel);
@@ -866,6 +910,12 @@
     var(--glass-shadow);
   backdrop-filter: blur(22px) saturate(145%);
   pointer-events: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  will-change: transform;
+  transition:
+    opacity 180ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1.15, 0.36, 1);
 }
 
 :global(html[data-system-dark='true']) .queue,
@@ -879,6 +929,8 @@
 }
 
 .queueSlot[data-open='true'] .queue {
+  opacity: 1;
+  transform: translateY(0) scale(1);
   pointer-events: auto;
 }
 
@@ -888,6 +940,7 @@
   align-items: center;
   gap: 9px;
   padding: 15px 16px 14px;
+  border-radius: inherit;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -1019,8 +1072,12 @@
 
 :global(html[data-motion='reduced']) .topBar,
 :global(html[data-motion='reduced']) .navButton,
-:global(html[data-motion='reduced']) .dockSlot,
+:global(html[data-motion='reduced']) .navButtonSurface,
+:global(html[data-motion='reduced']) .navButtonIcon,
+:global(html[data-motion='reduced']) .dock,
+:global(html[data-motion='reduced']) .dockNotice,
 :global(html[data-motion='reduced']) .queueSlot,
+:global(html[data-motion='reduced']) .queue,
 :global(html[data-motion='reduced']) .queueItem,
 :global(html[data-motion='reduced']) .queueThumb {
   transition: none;
@@ -1029,8 +1086,12 @@
 @media (prefers-reduced-motion: reduce) {
   .topBar,
   .navButton,
-  .dockSlot,
+  .navButtonSurface,
+  .navButtonIcon,
+  .dock,
+  .dockNotice,
   .queueSlot,
+  .queue,
   .queueItem,
   .queueThumb {
     transition: none;

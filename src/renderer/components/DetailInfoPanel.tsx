@@ -1,7 +1,7 @@
 import type { Post } from '@shared/models';
 import { SITE_LABELS } from '@shared/sites';
 import { formatFileSize } from '@shared/viewer';
-import type { ReactElement } from 'react';
+import type { ReactElement, Ref } from 'react';
 
 import styles from './DetailOverlay.module.css';
 import { TagList } from './TagList';
@@ -30,6 +30,7 @@ function extractFormatLabel(url: string): string | null {
 export interface DetailInfoPanelProps {
   expanded: boolean;
   post: Post;
+  panelRef?: Ref<HTMLElement>;
   onTagSearch(name: string): void;
 }
 
@@ -43,6 +44,7 @@ export interface DetailInfoPanelProps {
 export function DetailInfoPanel({
   expanded,
   post,
+  panelRef,
   onTagSearch
 }: DetailInfoPanelProps): ReactElement | null {
   if (!expanded) return null;
@@ -56,7 +58,7 @@ export function DetailInfoPanel({
   const originalSizeText = post.fileSize > 0 ? formatFileSize(post.fileSize) : '未知';
 
   return (
-    <aside className={styles.infoPanel} aria-label="图片信息">
+    <aside ref={panelRef} className={styles.infoPanel} aria-label="图片信息">
       <div className={styles.panelMain}>
         {/* 顶栏：站点与编号退为辅助元信息，右侧聚焦评分与分级 */}
         <header className={styles.infoHeader}>

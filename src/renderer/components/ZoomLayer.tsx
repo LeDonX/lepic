@@ -6,7 +6,7 @@ import {
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
-import type { CSSProperties, PointerEvent, ReactElement, ReactNode } from 'react';
+import type { CSSProperties, MutableRefObject, PointerEvent, ReactElement, ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import styles from './DetailOverlay.module.css';
@@ -24,6 +24,10 @@ export interface ZoomLayerProps {
   transform: ViewerTransform;
   onTransformChange(next: ViewerTransform): void;
   onReset(): void;
+  /** 读取当前图片在视口中的实际渲染矩形（含缩放、平移及未预设尺寸回退） */
+  imageRectGetterRef?: MutableRefObject<(() => DOMRect | null) | null>;
+  /** 图像解码完成时通知父级刷新几何边界 */
+  onImageLoad?: () => void;
   /** 加载进度/错误浮层，不参与缩放变换 */
   children?: ReactNode;
 }
@@ -51,9 +55,12 @@ export function ZoomLayer({
   transform,
   onTransformChange,
   onReset,
+  imageRectGetterRef,
+  onImageLoad,
   children
 }: ZoomLayerProps): ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const [decodedSrc, setDecodedSrc] = useState<string | null>(null);
@@ -93,6 +100,24 @@ export function ZoomLayer({
     },
     [measureBounds]
   );
+
+  useEffect(() => {
+    if (imageRectGetterRef === undefined) return;
+    imageRectGetterRef.current = () => {
+      const frame = frameRef.current;
+      if (frame === null) return null;
+      if (frame.dataset['sized'] === 'false') {
+        const img = imageRef.current;
+        if (img !== null && img.naturalWidth > 0) {
+          return img.getBoundingClientRect();
+        }
+      }
+      return frame.getBoundingClientRect();
+    };
+    return () => {
+      imageRectGetterRef.current = null;
+    };
+  }, [imageRectGetterRef]);
 
   // 键盘缩放、图片替换后兜底：任何来源的变换都收回到图片边界内
   useEffect(() => {
@@ -174,6 +199,7 @@ export function ZoomLayer({
         }}
       >
         <div
+          ref={frameRef}
           className={styles.imageFrame}
           data-sized={hasSizedAspect ? 'true' : 'false'}
           style={frameStyle}
@@ -188,7 +214,10 @@ export function ZoomLayer({
               src={activeSrc}
               alt={alt}
               draggable={false}
-              onLoad={() => setDecodedSrc(activeSrc)}
+              onLoad={() => {
+                setDecodedSrc(activeSrc);
+                onImageLoad?.();
+              }}
               onError={() => setDecodedSrc(activeSrc)}
             />
           ) : null}

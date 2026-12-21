@@ -9,10 +9,14 @@ import {
 } from '@shared/downloads';
 import type { Post } from '@shared/models';
 import {
+  computeNavTargets,
+  fitContentSize,
   formatFileSize,
   resetViewerTransform,
   stepIndex,
   stepZoom,
+  type ViewerPoint,
+  type ViewerRect,
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
@@ -21,6 +25,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 
 import { DETAIL_PORTAL_ID } from './AppShell';
+import { createNavMotionController, type NavMotionController } from './detail-nav-motion';
 import { inkFrames } from './detail-transition';
 import { DetailInfoPanel } from './DetailInfoPanel';
 import styles from './DetailOverlay.module.css';
@@ -63,6 +68,27 @@ interface DownloadNotice {
   bytesDone: number;
   bytesTotal: number;
   error: string | null;
+}
+
+function toRelativeRect(rect: DOMRect | null | undefined, origin: DOMRect): ViewerRect | null {
+  if (rect === null || rect === undefined || rect.width <= 0 || rect.height <= 0) return null;
+  return {
+    left: rect.left - origin.left,
+    top: rect.top - origin.top,
+    right: rect.right - origin.left,
+    bottom: rect.bottom - origin.top
+  };
+}
+
+function mergeRects(a: ViewerRect | null, b: ViewerRect | null): ViewerRect | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom)
+  };
 }
 
 function ImageLoadError({ title, message, onRetry }: ImageLoadErrorProps): ReactElement {
@@ -114,8 +140,22 @@ export function DetailOverlay({
   } | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const topBarRef = useRef<HTMLDivElement | null>(null);
+  const queueSlotRef = useRef<HTMLDivElement | null>(null);
+  const infoPanelRef = useRef<HTMLElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
+  const dockNoticeRef = useRef<HTMLDivElement | null>(null);
   const dockToolbarRef = useRef<HTMLDivElement | null>(null);
+  const imageRectGetterRef = useRef<(() => DOMRect | null) | null>(null);
+  const prevButtonRef = useRef<HTMLButtonElement | null>(null);
+  const prevSurfaceRef = useRef<HTMLSpanElement | null>(null);
+  const prevIconRef = useRef<HTMLSpanElement | null>(null);
+  const nextButtonRef = useRef<HTMLButtonElement | null>(null);
+  const nextSurfaceRef = useRef<HTMLSpanElement | null>(null);
+  const nextIconRef = useRef<HTMLSpanElement | null>(null);
+  const navMotionRef = useRef<NavMotionController | null>(null);
+  const navPointerRef = useRef<ViewerPoint | null>(null);
   const animationRef = useRef<Animation | null>(null);
   const backdropAnimationRef = useRef<Animation | null>(null);
   const closingRef = useRef(false);
@@ -127,6 +167,76 @@ export function DetailOverlay({
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const variantsOpen = post !== undefined && variantMenuPostId === post.id;
+  const postCount = posts.length;
+  const previousIndex = stepIndex(index, -1, postCount);
+  const nextIndex = stepIndex(index, 1, postCount);
+  const queueVisible = posts.length > 0 && (queuePinned || (queueHover && !chromeIdle));
+
+  const navContextRef = useRef({
+    postWidth: post?.width ?? 0,
+    postHeight: post?.height ?? 0,
+    canPrev: previousIndex !== null,
+    canNext: nextIndex !== null,
+    infoOpen,
+    queueVisible
+  });
+
+  const syncNavTargets = useCallback((snap = false): void => {
+    const controller = navMotionRef.current;
+    const body = bodyRef.current;
+    if (controller === null || body === null) return;
+
+    const bodyRect = body.getBoundingClientRect();
+    if (bodyRect.width <= 0 || bodyRect.height <= 0) return;
+
+    const ctx = navContextRef.current;
+    const viewport = { width: bodyRect.width, height: bodyRect.height };
+
+    const rawImageRect = toRelativeRect(imageRectGetterRef.current?.(), bodyRect);
+    let imageRect: ViewerRect;
+    if (rawImageRect !== null) {
+      imageRect = rawImageRect;
+    } else {
+      const fitted = fitContentSize({ width: ctx.postWidth, height: ctx.postHeight }, viewport);
+      imageRect =
+        fitted.width > 0 && fitted.height > 0
+          ? {
+              left: (viewport.width - fitted.width) / 2,
+              top: (viewport.height - fitted.height) / 2,
+              right: (viewport.width + fitted.width) / 2,
+              bottom: (viewport.height + fitted.height) / 2
+            }
+          : { left: 0, top: 0, right: viewport.width, bottom: viewport.height };
+    }
+
+    const topBarRect = toRelativeRect(topBarRef.current?.getBoundingClientRect(), bodyRect);
+    const infoRect = ctx.infoOpen
+      ? toRelativeRect(infoPanelRef.current?.getBoundingClientRect(), bodyRect)
+      : null;
+    const toolbarRect = toRelativeRect(dockToolbarRef.current?.getBoundingClientRect(), bodyRect);
+    const noticeRect = toRelativeRect(dockNoticeRef.current?.getBoundingClientRect(), bodyRect);
+    const dockRect = mergeRects(toolbarRect, noticeRect);
+    const queueRect = ctx.queueVisible
+      ? toRelativeRect(queueSlotRef.current?.firstElementChild?.getBoundingClientRect(), bodyRect)
+      : null;
+    const wcElement = document.querySelector<HTMLElement>('[data-window-controls="true"]');
+    const windowControlsRect = toRelativeRect(wcElement?.getBoundingClientRect(), bodyRect);
+
+    const targets = computeNavTargets({
+      viewport,
+      imageRect,
+      infoRect,
+      topBarRect,
+      dockRect,
+      queueRect,
+      windowControlsRect,
+      pointer: navPointerRef.current,
+      canPrev: ctx.canPrev,
+      canNext: ctx.canNext
+    });
+
+    controller.setTargets(targets, { snap });
+  }, []);
 
   const clearIdleTimer = useCallback((): void => {
     if (idleTimerRef.current !== null) {
@@ -213,6 +323,15 @@ export function DetailOverlay({
       lastPointerRef.current = { x: event.clientX, y: event.clientY };
       wakeChrome();
 
+      const bodyRect = bodyRef.current?.getBoundingClientRect();
+      if (bodyRect !== undefined) {
+        navPointerRef.current =
+          event.buttons !== 0 || closingRef.current
+            ? null
+            : { x: event.clientX - bodyRect.left, y: event.clientY - bodyRect.top };
+        syncNavTargets(false);
+      }
+
       const overlayRect = event.currentTarget.getBoundingClientRect();
       const fromBottom = overlayRect.bottom - event.clientY;
       const dockRect = dockToolbarRef.current?.getBoundingClientRect();
@@ -230,14 +349,17 @@ export function DetailOverlay({
         scheduleQueueHide();
       }
     },
-    [scheduleQueueHide, showQueueHover, wakeChrome]
+    [scheduleQueueHide, showQueueHover, syncNavTargets, wakeChrome]
   );
 
   const handleOverlayPointerLeave = useCallback((): void => {
+    navPointerRef.current = null;
+    pointerInChromeRef.current = false;
+    syncNavTargets(false);
     if (!pointerInQueueRef.current && queueHoverRef.current) {
       scheduleQueueHide();
     }
-  }, [scheduleQueueHide]);
+  }, [scheduleQueueHide, syncNavTargets]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -457,9 +579,74 @@ export function DetailOverlay({
     [downloadedTask]
   );
 
-  const postCount = posts.length;
-  const previousIndex = stepIndex(index, -1, postCount);
-  const nextIndex = stepIndex(index, 1, postCount);
+  useLayoutEffect(() => {
+    const controller = createNavMotionController();
+    navMotionRef.current = controller;
+    controller.setElements('previous', {
+      button: prevButtonRef.current,
+      surface: prevSurfaceRef.current,
+      icon: prevIconRef.current
+    });
+    controller.setElements('next', {
+      button: nextButtonRef.current,
+      surface: nextSurfaceRef.current,
+      icon: nextIconRef.current
+    });
+    syncNavTargets(true);
+
+    const body = bodyRef.current;
+    const observer =
+      typeof ResizeObserver !== 'undefined' && body !== null
+        ? new ResizeObserver(() => syncNavTargets(false))
+        : null;
+    if (observer !== null && body !== null) {
+      observer.observe(body);
+    }
+    const handleResize = (): void => syncNavTargets(false);
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+      controller.destroy();
+      navMotionRef.current = null;
+    };
+  }, [syncNavTargets]);
+
+  useLayoutEffect(() => {
+    navContextRef.current = {
+      postWidth: post?.width ?? 0,
+      postHeight: post?.height ?? 0,
+      canPrev: previousIndex !== null,
+      canNext: nextIndex !== null,
+      infoOpen,
+      queueVisible
+    };
+    const controller = navMotionRef.current;
+    if (controller === null) return;
+    controller.setElements('previous', {
+      button: prevButtonRef.current,
+      surface: prevSurfaceRef.current,
+      icon: prevIconRef.current
+    });
+    controller.setElements('next', {
+      button: nextButtonRef.current,
+      surface: nextSurfaceRef.current,
+      icon: nextIconRef.current
+    });
+    syncNavTargets(false);
+  }, [
+    currentPostId,
+    post?.width,
+    post?.height,
+    transform,
+    infoOpen,
+    queueVisible,
+    previousIndex,
+    nextIndex,
+    sample.phase,
+    syncNavTargets
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -604,7 +791,6 @@ export function DetailOverlay({
   const hasDownloadFeedback = downloadStatus !== null || downloadFailure !== null;
 
   const isZoomed = transform.zoom > 1.001;
-  const queueVisible = posts.length > 0 && (queuePinned || (queueHover && !chromeIdle));
   const hideDockOnIdle =
     chromeIdle && !infoOpen && !queuePinned && !variantsOpen && !hasDownloadFeedback;
 
@@ -647,9 +833,10 @@ export function DetailOverlay({
     >
       <div className={styles.backdrop} ref={backdropRef} aria-hidden="true" />
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
-        <div className={styles.body}>
+        <div className={styles.body} ref={bodyRef}>
           {/* 顶部极简退出与状态胶囊（静止 2.5s 自动淡出） */}
           <div
+            ref={topBarRef}
             className={styles.topBar}
             role="group"
             aria-label="详情导航"
@@ -684,11 +871,13 @@ export function DetailOverlay({
             ) : null}
           </div>
 
-          {/* 左侧翻页（静止 2.5s 自动淡出） */}
+          {/* 左侧翻页（默认居中在图片与边界之间，光标进入左侧留白区后磁吸追随） */}
           <button
+            ref={prevButtonRef}
             type="button"
             className={styles.navButton}
             data-direction="previous"
+            data-following="false"
             aria-label="上一张"
             title="上一张 (←)"
             disabled={previousIndex === null}
@@ -696,7 +885,10 @@ export function DetailOverlay({
             onPointerEnter={handleChromePointerEnter}
             onPointerLeave={handleChromePointerLeave}
           >
-            <Icon name="left" />
+            <span ref={prevSurfaceRef} className={styles.navButtonSurface} aria-hidden="true" />
+            <span ref={prevIconRef} className={styles.navButtonIcon} aria-hidden="true">
+              <Icon name="left" />
+            </span>
           </button>
 
           <ZoomLayer
@@ -710,6 +902,8 @@ export function DetailOverlay({
             onReset={() => {
               setTransform(resetViewerTransform());
             }}
+            imageRectGetterRef={imageRectGetterRef}
+            onImageLoad={() => syncNavTargets(false)}
           >
             {showLoader ? (
               <div className={styles.loadOverlay}>
@@ -731,11 +925,13 @@ export function DetailOverlay({
             ) : null}
           </ZoomLayer>
 
-          {/* 右侧翻页（静止 2.5s 自动淡出） */}
+          {/* 右侧翻页（默认居中在图片与边界/信息面板之间，光标进入右侧留白区后磁吸追随） */}
           <button
+            ref={nextButtonRef}
             type="button"
             className={styles.navButton}
             data-direction="next"
+            data-following="false"
             aria-label="下一张"
             title="下一张 (→)"
             disabled={nextIndex === null}
@@ -743,11 +939,15 @@ export function DetailOverlay({
             onPointerEnter={handleChromePointerEnter}
             onPointerLeave={handleChromePointerLeave}
           >
-            <Icon name="right" />
+            <span ref={nextSurfaceRef} className={styles.navButtonSurface} aria-hidden="true" />
+            <span ref={nextIconRef} className={styles.navButtonIcon} aria-hidden="true">
+              <Icon name="right" />
+            </span>
           </button>
 
           {/* 底部悬浮胶片队列：光标靠近底部浮出或由 Q 键固定，直接浮在图片上方 */}
           <div
+            ref={queueSlotRef}
             className={styles.queueSlot}
             data-open={queueVisible ? 'true' : 'false'}
             onPointerEnter={handleQueuePointerEnter}
@@ -768,10 +968,16 @@ export function DetailOverlay({
             onPointerEnter={handleChromePointerEnter}
             onPointerLeave={handleChromePointerLeave}
           >
-            <DetailInfoPanel expanded={infoOpen} post={post} onTagSearch={onTagSearch} />
+            <DetailInfoPanel
+              expanded={infoOpen}
+              post={post}
+              panelRef={infoPanelRef}
+              onTagSearch={onTagSearch}
+            />
 
             {hasDownloadFeedback ? (
               <div
+                ref={dockNoticeRef}
                 className={styles.dockNotice}
                 role={downloadFailure !== null ? 'alert' : 'status'}
               >

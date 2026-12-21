@@ -1,8 +1,10 @@
 import {
   clampViewerOffset,
   clampZoom,
+  computeNavTargets,
   fitContentSize,
   formatFileSize,
+  NAV_SAFE_CENTER_OFFSET,
   progressPercent,
   resetViewerTransform,
   stepIndex,
@@ -119,7 +121,6 @@ describe('查看器切图', () => {
   });
 });
 
-
 describe('图片加载进度（DR-028）', () => {
   it('有总长时返回整数百分比并封顶 100', () => {
     expect(progressPercent(0, 1000)).toBe(0);
@@ -143,5 +144,193 @@ describe('图片加载进度（DR-028）', () => {
     expect(formatFileSize(917952)).toBe('896.4KB');
     expect(formatFileSize(12 * 1024 * 1024)).toBe('12MB');
     expect(formatFileSize(-1)).toBe('未知');
+  });
+});
+
+describe('详情页翻页按钮位置与磁吸追随', () => {
+  const baseViewport = { width: 1200, height: 800 };
+  const portraitImage = { left: 400, top: 0, right: 800, bottom: 800 };
+
+  it('无光标时居中停在图片边界与窗口边界之间', () => {
+    const result = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect: null,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: null,
+      canPrev: true,
+      canNext: true
+    });
+
+    expect(result.previous).toEqual({ x: 200, y: 400, following: false });
+    expect(result.next).toEqual({ x: 1000, y: 400, following: false });
+  });
+
+  it('宽图贴边时左右按钮回退到安全边距，不挤出窗口', () => {
+    const result = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: { left: 10, top: 100, right: 1190, bottom: 700 },
+      infoRect: null,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: null,
+      canPrev: true,
+      canNext: true
+    });
+
+    expect(result.previous).toEqual({ x: NAV_SAFE_CENTER_OFFSET, y: 400, following: false });
+    expect(result.next).toEqual({
+      x: baseViewport.width - NAV_SAFE_CENTER_OFFSET,
+      y: 400,
+      following: false
+    });
+  });
+
+  it('信息面板展开时右侧按钮居中在图片右缘与面板左缘之间，重叠时紧贴面板左侧', () => {
+    const infoRect = { left: 960, top: 200, right: 1184, bottom: 740 };
+    const narrowResult = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: { left: 320, top: 0, right: 720, bottom: 800 },
+      infoRect,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: null,
+      canPrev: true,
+      canNext: true
+    });
+    expect(narrowResult.next).toEqual({ x: 840, y: 400, following: false });
+
+    const wideResult = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: { left: 100, top: 0, right: 1100, bottom: 800 },
+      infoRect,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: null,
+      canPrev: true,
+      canNext: true
+    });
+    expect(wideResult.next).toEqual({
+      x: infoRect.left - NAV_SAFE_CENTER_OFFSET,
+      y: 400,
+      following: false
+    });
+  });
+
+  it('光标进入左/右留白区时对应按钮追随光标，另一侧保持居中', () => {
+    const leftFollow = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect: null,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 150, y: 220 },
+      canPrev: true,
+      canNext: true
+    });
+    expect(leftFollow.previous).toEqual({ x: 150, y: 220, following: true });
+    expect(leftFollow.next).toEqual({ x: 1000, y: 400, following: false });
+
+    const rightFollow = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect: null,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 1050, y: 610 },
+      canPrev: true,
+      canNext: true
+    });
+    expect(rightFollow.previous).toEqual({ x: 200, y: 400, following: false });
+    expect(rightFollow.next).toEqual({ x: 1050, y: 610, following: true });
+  });
+
+  it('光标进入图片或信息面板/操作区时自动回到居中状态', () => {
+    const infoRect = { left: 880, top: 200, right: 1184, bottom: 740 };
+    const overImage = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 520, y: 360 },
+      canPrev: true,
+      canNext: true
+    });
+    expect(overImage.previous).toEqual({ x: 200, y: 400, following: false });
+    expect(overImage.next).toEqual({ x: 840, y: 400, following: false });
+
+    const overInfo = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 950, y: 420 },
+      canPrev: true,
+      canNext: true
+    });
+    expect(overInfo.next).toEqual({ x: 840, y: 400, following: false });
+
+    const overTopBar = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect: null,
+      topBarRect: { left: 12, top: 12, right: 148, bottom: 56 },
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 60, y: 32 },
+      canPrev: true,
+      canNext: true
+    });
+    expect(overTopBar.previous).toEqual({ x: 200, y: 400, following: false });
+  });
+
+  it('禁用方向或留白过窄时不触发追随，近窗边追随保留防裁切边距', () => {
+    const disabledPrev = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect: null,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 150, y: 200 },
+      canPrev: false,
+      canNext: true
+    });
+    expect(disabledPrev.previous.following).toBe(false);
+
+    const edgeClamped = computeNavTargets({
+      viewport: baseViewport,
+      imageRect: portraitImage,
+      infoRect: null,
+      topBarRect: null,
+      dockRect: null,
+      queueRect: null,
+      windowControlsRect: null,
+      pointer: { x: 4, y: 6 },
+      canPrev: true,
+      canNext: true
+    });
+    expect(edgeClamped.previous).toEqual({ x: 28, y: 28, following: true });
   });
 });

@@ -42,7 +42,7 @@ export function TitleBar(): ReactElement {
   return (
     <header className={styles.root}>
       <div className={styles.drag} aria-hidden="true" />
-      <div className={styles.windowControls}>
+      <div className={styles.windowControls} data-window-controls="true">
         <button
           type="button"
           className={styles.windowButton}
