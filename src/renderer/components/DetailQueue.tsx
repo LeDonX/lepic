@@ -11,6 +11,8 @@ export interface DetailQueueProps {
   posts: readonly Post[];
   index: number;
   visible: boolean;
+  /** 开合动画期间延迟挂载缩略图节点，避免争抢首帧 */
+  active?: boolean;
   onSelect(index: number): void;
 }
 
@@ -23,6 +25,7 @@ export function DetailQueue({
   posts,
   index,
   visible,
+  active = true,
   onSelect
 }: DetailQueueProps): ReactElement | null {
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -114,7 +117,7 @@ export function DetailQueue({
     };
   }, [visible]);
 
-  if (posts.length === 0) return null;
+  if (posts.length === 0 || (!active && !visible)) return null;
 
   const start = Math.max(0, index - QUEUE_RADIUS);
   const end = Math.min(posts.length, start + QUEUE_RADIUS * 2 + 1);

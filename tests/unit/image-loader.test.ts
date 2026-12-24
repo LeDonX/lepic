@@ -2,8 +2,10 @@ import {
   fetchImageBytes,
   type ImageTransport,
   type ImageTransportResponse,
-  isAllowedImageUrl
+  isAllowedImageUrl,
+  openImageStream
 } from '@main/network/image-loader';
+import { buildImageProtocolUrl, parseImageProtocolUrl } from '@shared/image-protocol';
 import type { ImageProgress } from '@shared/ipc-contract';
 import { describe, expect, it } from 'vitest';
 
@@ -11,6 +13,7 @@ interface ResponseOptions {
   status?: number;
   contentLength?: string | null;
   contentType?: string | null;
+  contentEncoding?: string | null;
   chunks?: Uint8Array[];
   /** 传入 null 表示无流，走 arrayBuffer 分支 */
   body?: ReadableStream<Uint8Array> | null;
@@ -37,6 +40,7 @@ function createResponse(options: ResponseOptions = {}): ImageTransportResponse {
     status = 200,
     contentLength = null,
     contentType = null,
+    contentEncoding = null,
     chunks = [],
     body,
     buffer = new ArrayBuffer(0)
@@ -50,6 +54,7 @@ function createResponse(options: ResponseOptions = {}): ImageTransportResponse {
         const key = name.toLowerCase();
         if (key === 'content-length') return contentLength;
         if (key === 'content-type') return contentType;
+        if (key === 'content-encoding') return contentEncoding;
         return null;
       }
     },
@@ -184,5 +189,141 @@ describe('images:fetch 流式读取', () => {
     const result = await fetchImageBytes(input, { transport, timeoutMs: 10 });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'TIMEOUT', retryable: true } });
+  });
+});
+
+describe('流式图片协议 URL 与 openImageStream', () => {
+  it('build / parse 往返一致并拒绝非法协议或超长参数', () => {
+    const raw = buildImageProtocolUrl(input.url, input.requestId);
+    expect(parseImageProtocolUrl(raw)).toEqual(input);
+    expect(parseImageProtocolUrl('https://files.yande.re/image/1.jpg')).toBeNull();
+    expect(parseImageProtocolUrl('lepic-image://other/?url=a&rid=b')).toBeNull();
+    expect(parseImageProtocolUrl('lepic-image://stream/?url=a')).toBeNull();
+    expect(parseImageProtocolUrl('not a url')).toBeNull();
+  });
+
+  it('首块到达即可被消费，无需等待整图完成', async () => {
+    const progress: ImageProgress[] = [];
+    let releaseSecond!: () => void;
+    const secondReady = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    let step = 0;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        step += 1;
+        if (step === 1) {
+          controller.enqueue(new Uint8Array([1, 2, 3]));
+          return;
+        }
+        if (step === 2) {
+          await secondReady;
+          controller.enqueue(new Uint8Array([4, 5]));
+          return;
+        }
+        controller.close();
+      }
+    });
+
+    const response = await openImageStream(input, {
+      transport: async () =>
+        createResponse({ contentLength: '5', contentType: 'image/jpeg', body }),
+      onProgress: (value) => progress.push(value),
+      now: () => 100
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/jpeg');
+    expect(response.headers.get('content-length')).toBe('5');
+    expect(response.body).not.toBeNull();
+
+    const reader = response.body!.getReader();
+    const first = await reader.read();
+    expect(first.done).toBe(false);
+    expect(Array.from(first.value ?? [])).toEqual([1, 2, 3]);
+    expect(progress[0]).toMatchObject({ requestId: 'req-1', loaded: 3, total: 5 });
+
+    releaseSecond();
+    const second = await reader.read();
+    expect(Array.from(second.value ?? [])).toEqual([4, 5]);
+    const third = await reader.read();
+    expect(third.done).toBe(true);
+    expect(progress.at(-1)).toMatchObject({ requestId: 'req-1', loaded: 5, total: 5 });
+  });
+
+  it('压缩编码响应不透传 Content-Length，避免解压后长度不匹配', async () => {
+    const response = await openImageStream(input, {
+      transport: async () =>
+        createResponse({
+          contentLength: '10',
+          contentEncoding: 'gzip',
+          contentType: 'image/png',
+          chunks: [new Uint8Array(12)]
+        })
+    });
+
+    expect(response.headers.get('content-length')).toBeNull();
+    expect(response.headers.get('content-type')).toBe('image/png');
+  });
+
+  it('非法地址返回 403 且上报 CONFIG 错误', async () => {
+    const progress: ImageProgress[] = [];
+    const response = await openImageStream(
+      { requestId: 'req-bad', url: 'https://example.com/1.jpg' },
+      {
+        transport: async () => createResponse(),
+        onProgress: (value) => progress.push(value)
+      }
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(progress[0]).toMatchObject({ requestId: 'req-bad', error: { code: 'CONFIG' } });
+  });
+
+  it('HTTP 错误返回原状态码并上报 NETWORK 错误', async () => {
+    const progress: ImageProgress[] = [];
+    const response = await openImageStream(input, {
+      transport: async () => createResponse({ status: 503 }),
+      onProgress: (value) => progress.push(value)
+    });
+
+    expect(response.status).toBe(503);
+    expect(progress[0]).toMatchObject({
+      requestId: 'req-1',
+      error: { code: 'NETWORK', detail: 'HTTP 503', retryable: true }
+    });
+  });
+
+  it('调用方主动取消时不发送错误事件', async () => {
+    const progress: ImageProgress[] = [];
+    const caller = new AbortController();
+    const response = await openImageStream(input, {
+      signal: caller.signal,
+      transport: (_url, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+          caller.abort();
+        }),
+      onProgress: (value) => progress.push(value)
+    });
+
+    expect(response.status).toBe(499);
+    expect(progress).toHaveLength(0);
+  });
+
+  it('超时返回 504 并上报 TIMEOUT 错误', async () => {
+    const progress: ImageProgress[] = [];
+    const response = await openImageStream(input, {
+      timeoutMs: 10,
+      transport: (_url, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+      onProgress: (value) => progress.push(value)
+    });
+
+    expect(response.status).toBe(504);
+    expect(progress[0]).toMatchObject({ requestId: 'req-1', error: { code: 'TIMEOUT' } });
   });
 });

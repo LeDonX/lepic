@@ -12,7 +12,7 @@ import type {
   DownloadRevealInput,
   DownloadTask
 } from '@shared/downloads';
-import type { Result } from '@shared/errors';
+import type { AppError, Result } from '@shared/errors';
 import type { FavoriteSort } from '@shared/favorites';
 import type { Post, PostPage, TagSuggestion } from '@shared/models';
 import type { ProxyStatus } from '@shared/proxy';
@@ -131,6 +131,8 @@ export interface ImageProgress {
   loaded: number;
   /** Content-Length 缺失时为 null，渲染层展示不确定进度 */
   total: number | null;
+  /** 流式协议发生错误时附带具体错误原因 */
+  error?: AppError;
 }
 
 /** 03 §7 / 02 §6：`views:mark` 与 `views:list` 共用的入参，单次最多 100 个 id（03 §6.2） */

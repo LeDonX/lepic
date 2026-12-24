@@ -11,9 +11,23 @@ import {
   writeWindowState
 } from '@main/window-state';
 import { resolveWindowBounds, WINDOW_BACKGROUND_COLOR } from '@shared/constants';
+import { IMAGE_PROTOCOL_SCHEME } from '@shared/image-protocol';
 import { IPC_CHANNELS, type WindowState } from '@shared/ipc-contract';
-import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, shell } from 'electron';
 import koffi from 'koffi';
+
+// 必须在 app ready 之前注册：启用 stream 让 Chromium <img> 边收边解码渐进显示
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: IMAGE_PROTOCOL_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true
+    }
+  }
+]);
 
 // 单实例锁必须在 ready 之前申请：拿不到锁说明已有实例在运行
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -51,6 +65,9 @@ function loadDwmApi() {
 
 const dwm = loadDwmApi();
 const acrylicMargins = new Int32Array([-1, -1, -1, -1]);
+const zeroMargins = new Int32Array([0, 0, 0, 0]);
+const WM_WINDOWPOSCHANGED = 0x0047;
+const WM_DWMCOMPOSITIONCHANGED = 0x031e;
 const ACRYLIC_REFRESH_DELAY_MS = 250;
 const ACRYLIC_MAXIMIZE_REFRESH_INTERVAL_MS = 16;
 
@@ -115,22 +132,47 @@ function createMainWindow(): void {
 
   // 10 §4.3：状态变化推给渲染层；页面加载完成时补推一次，避免渲染层晚订阅拿不到初始值
   const pushWindowState = (): void => publishWindowState(window);
+  let acrylicImmediate: NodeJS.Immediate | undefined;
   let acrylicRefresh: NodeJS.Timeout | undefined;
   let acrylicMaximizeRefresh: NodeJS.Timeout | undefined;
   const extendFrame = (): void => {
     if (!window.isDestroyed()) dwm?.extendFrame(getWindowHandle(window), acrylicMargins);
   };
-  const updateFrame = (): void => {
-    if (dwm) {
-      setImmediate(extendFrame);
-      clearTimeout(acrylicRefresh);
-      acrylicRefresh = setTimeout(() => {
-        clearInterval(acrylicMaximizeRefresh);
-        extendFrame();
-      }, ACRYLIC_REFRESH_DELAY_MS);
+  const resetAcrylicFrame = (): void => {
+    if (!dwm || window.isDestroyed()) return;
+    const hwnd = getWindowHandle(window);
+    // 先归零再铺满整个客户区，避免 DWM 在 Z-order / 焦点切换后停留在缓存底色
+    dwm.extendFrame(hwnd, zeroMargins);
+    dwm.extendFrame(hwnd, acrylicMargins);
+  };
+  const scheduleAcrylicRefresh = (): void => {
+    if (!dwm) return;
+    if (acrylicImmediate === undefined) {
+      acrylicImmediate = setImmediate(() => {
+        acrylicImmediate = undefined;
+        resetAcrylicFrame();
+      });
     }
+    clearTimeout(acrylicRefresh);
+    acrylicRefresh = setTimeout(() => {
+      clearInterval(acrylicMaximizeRefresh);
+      extendFrame();
+    }, ACRYLIC_REFRESH_DELAY_MS);
+  };
+  const updateFrame = (): void => {
+    scheduleAcrylicRefresh();
     pushWindowState();
   };
+  if (process.platform === 'win32' && dwm) {
+    // Chromium 处理 WM_WINDOWPOSCHANGED 时会重置客户区边距（即使未触发 focus 也会使 Acrylic
+    // 回退成深色底）；钩住该消息与 DWM 合成变更，在消息处理完后立即重置恢复。
+    window.hookWindowMessage(WM_WINDOWPOSCHANGED, () => {
+      scheduleAcrylicRefresh();
+    });
+    window.hookWindowMessage(WM_DWMCOMPOSITIONCHANGED, () => {
+      scheduleAcrylicRefresh();
+    });
+  }
   window.on('show', updateFrame);
   window.on('maximize', () => {
     if (dwm) {
@@ -166,6 +208,7 @@ function createMainWindow(): void {
   });
 
   window.on('closed', () => {
+    if (acrylicImmediate !== undefined) clearImmediate(acrylicImmediate);
     clearTimeout(acrylicRefresh);
     clearInterval(acrylicMaximizeRefresh);
     if (mainWindow !== window) return;

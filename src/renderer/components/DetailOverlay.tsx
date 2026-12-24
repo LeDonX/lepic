@@ -26,7 +26,13 @@ import { createPortal } from 'react-dom';
 
 import { DETAIL_PORTAL_ID } from './AppShell';
 import { createNavMotionController, type NavMotionController } from './detail-nav-motion';
-import { inkFrames } from './detail-transition';
+import {
+  createInkTransition,
+  INK_CLOSE_DURATION_MS,
+  INK_CLOSE_EASING,
+  INK_OPEN_DURATION_MS,
+  INK_OPEN_EASING
+} from './detail-transition';
 import { DetailInfoPanel } from './DetailInfoPanel';
 import styles from './DetailOverlay.module.css';
 import { DetailQueue } from './DetailQueue';
@@ -127,6 +133,7 @@ export function DetailOverlay({
   const [infoOpen, setInfoOpen] = useState(false);
   const [queuePinned, setQueuePinned] = useState(false);
   const [queueHover, setQueueHover] = useState(false);
+  const [queueReady, setQueueReady] = useState(false);
   const [variantMenuPostId, setVariantMenuPostId] = useState<number | null>(null);
   const [chromeIdle, setChromeIdle] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<DownloadNotice | null>(null);
@@ -138,7 +145,9 @@ export function DetailOverlay({
     postId: number;
     taskId: string;
   } | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const inkWashRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
@@ -148,6 +157,7 @@ export function DetailOverlay({
   const dockNoticeRef = useRef<HTMLDivElement | null>(null);
   const dockToolbarRef = useRef<HTMLDivElement | null>(null);
   const imageRectGetterRef = useRef<(() => DOMRect | null) | null>(null);
+  const navTrailCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const prevButtonRef = useRef<HTMLButtonElement | null>(null);
   const prevSurfaceRef = useRef<HTMLSpanElement | null>(null);
   const prevIconRef = useRef<HTMLSpanElement | null>(null);
@@ -157,6 +167,7 @@ export function DetailOverlay({
   const navMotionRef = useRef<NavMotionController | null>(null);
   const navPointerRef = useRef<ViewerPoint | null>(null);
   const animationRef = useRef<Animation | null>(null);
+  const washAnimationRef = useRef<Animation | null>(null);
   const backdropAnimationRef = useRef<Animation | null>(null);
   const closingRef = useRef(false);
   const idleTimerRef = useRef<number | null>(null);
@@ -361,88 +372,153 @@ export function DetailOverlay({
     }
   }, [scheduleQueueHide, syncNavTargets]);
 
+  const setTransitioning = useCallback((active: boolean): void => {
+    const overlay = overlayRef.current;
+    if (active) {
+      if (overlay !== null) overlay.dataset['transitioning'] = 'true';
+      document.documentElement.dataset['detailTransitioning'] = 'true';
+    } else {
+      if (overlay !== null) delete overlay.dataset['transitioning'];
+      delete document.documentElement.dataset['detailTransitioning'];
+    }
+  }, []);
+
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
     document.documentElement.dataset['detailOpen'] = 'true';
     const backdrop = backdropRef.current;
-    const frames = inkFrames(dialog, source);
-    if (frames !== null) {
-      animationRef.current = dialog.animate(frames, {
-        duration: 420,
-        easing: 'cubic-bezier(.2,.65,.3,1)'
+    const wash = inkWashRef.current;
+    const transition = createInkTransition(dialog, source);
+    let active = true;
+    let fallbackTimer: number | null = null;
+    if (transition !== null) {
+      setTransitioning(true);
+      const animation = dialog.animate(transition.dialogOpen, {
+        duration: INK_OPEN_DURATION_MS,
+        easing: INK_OPEN_EASING
       });
-      if (backdrop !== null) {
-        backdropAnimationRef.current = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 360,
-          easing: 'cubic-bezier(.2,.65,.3,1)'
+      animationRef.current = animation;
+      if (wash !== null) {
+        washAnimationRef.current = wash.animate(transition.washOpen, {
+          duration: INK_OPEN_DURATION_MS,
+          easing: INK_OPEN_EASING
         });
       }
+      if (backdrop !== null) {
+        backdropAnimationRef.current = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: INK_OPEN_DURATION_MS,
+          easing: INK_OPEN_EASING
+        });
+      }
+      const handleOpenDone = (): void => {
+        if (!active || closingRef.current) return;
+        setTransitioning(false);
+        setQueueReady(true);
+      };
+      void animation.finished.then(handleOpenDone, () => undefined);
+    } else {
+      fallbackTimer = window.setTimeout(() => {
+        if (active) setQueueReady(true);
+      }, 0);
     }
     dialog.focus({ preventScroll: true });
     return () => {
+      active = false;
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       delete document.documentElement.dataset['detailOpen'];
+      setTransitioning(false);
       animationRef.current?.cancel();
       animationRef.current = null;
+      washAnimationRef.current?.cancel();
+      washAnimationRef.current = null;
       backdropAnimationRef.current?.cancel();
       backdropAnimationRef.current = null;
     };
-  }, [source]);
+  }, [setTransitioning, source]);
 
   const requestClose = useCallback((): void => {
     if (closingRef.current) return;
     closingRef.current = true;
     clearIdleTimer();
     clearQueueHideTimer();
-    delete document.documentElement.dataset['detailOpen'];
     const finish = (): void => {
+      setTransitioning(false);
       onClose();
       source?.focus({ preventScroll: true });
     };
     const dialog = dialogRef.current;
-    if (dialog === null) return finish();
-    const frames = inkFrames(dialog, source);
-    if (frames === null) return finish();
+    if (dialog === null) {
+      delete document.documentElement.dataset['detailOpen'];
+      return finish();
+    }
+    const transition = createInkTransition(dialog, source);
+    if (transition === null) {
+      delete document.documentElement.dataset['detailOpen'];
+      return finish();
+    }
 
     const backdrop = backdropRef.current;
-    const style = getComputedStyle(dialog);
-    const clipPath = style.clipPath;
-    const opacity = style.opacity;
+    const wash = inkWashRef.current;
+    const openRunning = animationRef.current?.playState === 'running';
+    let exitFrames = transition.dialogClose;
+    let backdropFrom = '1';
+    if (openRunning) {
+      const style = getComputedStyle(dialog);
+      const start = transition.dialogOpen[0];
+      if (style.clipPath !== 'none' && start !== undefined) {
+        exitFrames = [
+          { clipPath: style.clipPath, opacity: style.opacity },
+          { clipPath: start.clipPath, opacity: 0 }
+        ];
+      }
+      if (backdrop !== null) {
+        backdropFrom = getComputedStyle(backdrop).opacity;
+      }
+    }
+
+    const washRunning = washAnimationRef.current?.playState === 'running';
+    let washExitFrames = transition.washClose;
+    if (washRunning && wash !== null) {
+      const washStyle = getComputedStyle(wash);
+      const washStart = transition.washOpen[0];
+      if (washStyle.clipPath !== 'none' && washStart !== undefined) {
+        washExitFrames = [
+          { clipPath: washStyle.clipPath, opacity: washStyle.opacity },
+          { clipPath: washStart.clipPath, opacity: 0 }
+        ];
+      }
+    }
+
     animationRef.current?.cancel();
-    const [start, middle, end] = frames;
-    if (start === undefined) return finish();
-    const exitFrames: Keyframe[] =
-      clipPath === 'none' && middle !== undefined && end !== undefined
-        ? [
-            { clipPath: end.clipPath, opacity: 1 },
-            { clipPath: middle.clipPath, opacity: 1, offset: 0.55 },
-            { clipPath: start.clipPath, opacity: 0 }
-          ]
-        : [
-            { clipPath, opacity },
-            { clipPath: start.clipPath, opacity: 0 }
-          ];
+    washAnimationRef.current?.cancel();
+    backdropAnimationRef.current?.cancel();
+
+    setTransitioning(true);
+    delete document.documentElement.dataset['detailOpen'];
     if (backdrop !== null) {
-      const backdropOpacity = getComputedStyle(backdrop).opacity;
-      backdropAnimationRef.current?.cancel();
-      backdropAnimationRef.current = backdrop.animate(
-        [{ opacity: backdropOpacity }, { opacity: 0 }],
-        {
-          duration: 280,
-          easing: 'cubic-bezier(.25,.46,.45,.94)',
-          fill: 'forwards'
-        }
-      );
+      backdropAnimationRef.current = backdrop.animate([{ opacity: backdropFrom }, { opacity: 0 }], {
+        duration: INK_CLOSE_DURATION_MS,
+        easing: INK_CLOSE_EASING,
+        fill: 'forwards'
+      });
+    }
+    if (wash !== null) {
+      washAnimationRef.current = wash.animate(washExitFrames, {
+        duration: INK_CLOSE_DURATION_MS,
+        easing: INK_CLOSE_EASING,
+        fill: 'forwards'
+      });
     }
     dialog.dataset['closing'] = 'true';
     const animation = dialog.animate(exitFrames, {
-      duration: 300,
-      easing: 'cubic-bezier(.25,.46,.45,.94)',
+      duration: INK_CLOSE_DURATION_MS,
+      easing: INK_CLOSE_EASING,
       fill: 'forwards'
     });
     animationRef.current = animation;
     void animation.finished.then(finish, () => undefined);
-  }, [clearIdleTimer, clearQueueHideTimer, onClose, source]);
+  }, [clearIdleTimer, clearQueueHideTimer, onClose, setTransitioning, source]);
 
   // 下载格式二级菜单：点击外部或按 Esc 优先收起菜单
   useEffect(() => {
@@ -582,6 +658,7 @@ export function DetailOverlay({
   useLayoutEffect(() => {
     const controller = createNavMotionController();
     navMotionRef.current = controller;
+    controller.setTrailCanvas(navTrailCanvasRef.current);
     controller.setElements('previous', {
       button: prevButtonRef.current,
       surface: prevSurfaceRef.current,
@@ -597,12 +674,18 @@ export function DetailOverlay({
     const body = bodyRef.current;
     const observer =
       typeof ResizeObserver !== 'undefined' && body !== null
-        ? new ResizeObserver(() => syncNavTargets(false))
+        ? new ResizeObserver(() => {
+            controller.resizeTrail();
+            syncNavTargets(false);
+          })
         : null;
     if (observer !== null && body !== null) {
       observer.observe(body);
     }
-    const handleResize = (): void => syncNavTargets(false);
+    const handleResize = (): void => {
+      controller.resizeTrail();
+      syncNavTargets(false);
+    };
     window.addEventListener('resize', handleResize);
 
     return () => {
@@ -817,6 +900,7 @@ export function DetailOverlay({
 
   const overlay = (
     <div
+      ref={overlayRef}
       className={styles.overlay}
       role="dialog"
       aria-modal="true"
@@ -832,6 +916,7 @@ export function DetailOverlay({
       onFocusCapture={wakeChrome}
     >
       <div className={styles.backdrop} ref={backdropRef} aria-hidden="true" />
+      <div className={styles.inkWash} ref={inkWashRef} aria-hidden="true" />
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
         <div className={styles.body} ref={bodyRef}>
           {/* 顶部极简退出与状态胶囊（静止 2.5s 自动淡出） */}
@@ -871,6 +956,9 @@ export function DetailOverlay({
             ) : null}
           </div>
 
+          {/* 翻页按钮移动流光轨迹画布 */}
+          <canvas ref={navTrailCanvasRef} className={styles.navTrailCanvas} aria-hidden="true" />
+
           {/* 左侧翻页（默认居中在图片与边界之间，光标进入左侧留白区后磁吸追随） */}
           <button
             ref={prevButtonRef}
@@ -879,7 +967,6 @@ export function DetailOverlay({
             data-direction="previous"
             data-following="false"
             aria-label="上一张"
-            title="上一张 (←)"
             disabled={previousIndex === null}
             onClick={handlePrev}
             onPointerEnter={handleChromePointerEnter}
@@ -893,7 +980,7 @@ export function DetailOverlay({
 
           <ZoomLayer
             previewSrc={post.previewUrl === '' ? null : post.previewUrl}
-            sampleSrc={sampleReady ? sample.objectUrl : null}
+            sampleSrc={sample.phase !== 'error' ? sample.objectUrl : null}
             originalSrc={null}
             contentSize={{ width: post.width, height: post.height }}
             alt={`${firstTag} #${post.id}`}
@@ -903,7 +990,11 @@ export function DetailOverlay({
               setTransform(resetViewerTransform());
             }}
             imageRectGetterRef={imageRectGetterRef}
-            onImageLoad={() => syncNavTargets(false)}
+            onImageLoad={() => {
+              sample.markReady();
+              syncNavTargets(false);
+            }}
+            onImageError={sample.markError}
           >
             {showLoader ? (
               <div className={styles.loadOverlay}>
@@ -933,7 +1024,6 @@ export function DetailOverlay({
             data-direction="next"
             data-following="false"
             aria-label="下一张"
-            title="下一张 (→)"
             disabled={nextIndex === null}
             onClick={handleNext}
             onPointerEnter={handleChromePointerEnter}
@@ -957,6 +1047,7 @@ export function DetailOverlay({
               posts={posts}
               index={index}
               visible={queueVisible}
+              active={queueReady}
               onSelect={handleSelectIndex}
             />
           </div>

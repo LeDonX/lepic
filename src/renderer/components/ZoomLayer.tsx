@@ -28,6 +28,8 @@ export interface ZoomLayerProps {
   imageRectGetterRef?: MutableRefObject<(() => DOMRect | null) | null>;
   /** 图像解码完成时通知父级刷新几何边界 */
   onImageLoad?: () => void;
+  /** 图像加载或解码失败时通知父级切换错误态并保留缩略图 */
+  onImageError?: () => void;
   /** 加载进度/错误浮层，不参与缩放变换 */
   children?: ReactNode;
 }
@@ -57,6 +59,7 @@ export function ZoomLayer({
   onReset,
   imageRectGetterRef,
   onImageLoad,
+  onImageError,
   children
 }: ZoomLayerProps): ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -210,7 +213,6 @@ export function ZoomLayer({
               key={activeSrc}
               ref={imageRef}
               className={styles.image}
-              data-pending={previewSrc !== null && !activeReady ? 'true' : undefined}
               src={activeSrc}
               alt={alt}
               draggable={false}
@@ -218,7 +220,7 @@ export function ZoomLayer({
                 setDecodedSrc(activeSrc);
                 onImageLoad?.();
               }}
-              onError={() => setDecodedSrc(activeSrc)}
+              onError={() => onImageError?.()}
             />
           ) : null}
           {previewSrc !== null ? (

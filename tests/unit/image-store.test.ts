@@ -205,3 +205,77 @@ describe('查看器图片状态机（DR-028）', () => {
     expect(listenerCount()).toBe(0);
   });
 });
+
+describe('流式协议模式', () => {
+  const createStreamStore = () => {
+    const fake = createFakeApi();
+    const revoked: string[] = [];
+    const store = createImageStore({
+      api: fake.api,
+      maxEntries: 2,
+      buildStreamUrl: (url, requestId) => `lepic-image://stream/?url=${encodeURIComponent(url)}&rid=${requestId}`,
+      revokeObjectUrl: (url) => {
+        revoked.push(url);
+      }
+    });
+    return { store, ...fake, revoked };
+  };
+
+  it('load 立即产出流式 URL，不走 loadImage IPC，markReady 进入 ready', () => {
+    const { store, pending, emit } = createStreamStore();
+    store.load(URL_A);
+
+    expect(pending).toHaveLength(0);
+    const loading = store.getSnapshot(URL_A);
+    expect(loading.phase).toBe('loading');
+    expect(loading.objectUrl).toContain('lepic-image://stream/');
+    expect(loading.objectUrl).toContain('rid=img-1');
+
+    emit({ requestId: 'img-1', loaded: 50, total: 100 });
+    expect(store.getSnapshot(URL_A)).toMatchObject({ phase: 'loading', loaded: 50, total: 100 });
+
+    store.markReady(URL_A);
+    expect(store.getSnapshot(URL_A)).toMatchObject({ phase: 'ready', loaded: 50, total: 100 });
+  });
+
+  it('markError 先到达后仍可被稍后的具体进度错误覆盖，retry 更换 URL', () => {
+    const { store, emit } = createStreamStore();
+    store.load(URL_A);
+    const firstUrl = store.getSnapshot(URL_A).objectUrl;
+
+    store.markError(URL_A);
+    expect(store.getSnapshot(URL_A)).toMatchObject({
+      phase: 'error',
+      error: { message: '图片加载失败，请检查网络后重试' }
+    });
+
+    emit({
+      requestId: 'img-1',
+      loaded: 0,
+      total: null,
+      error: { code: 'TIMEOUT', message: '图片加载超时，请重试', retryable: true }
+    });
+    expect(store.getSnapshot(URL_A)).toMatchObject({
+      phase: 'error',
+      error: { code: 'TIMEOUT', message: '图片加载超时，请重试' }
+    });
+
+    store.load(URL_A);
+    const secondUrl = store.getSnapshot(URL_A).objectUrl;
+    expect(secondUrl).not.toBe(firstUrl);
+    expect(store.getSnapshot(URL_A).phase).toBe('loading');
+  });
+
+  it('淘汰与 clear 不会对流式协议 URL 调用 revokeObjectUrl', () => {
+    const { store, revoked } = createStreamStore();
+    for (const url of [URL_A, URL_B, URL_C]) {
+      store.load(url);
+      store.markReady(url);
+    }
+
+    expect(store.getSnapshot(URL_A).phase).toBe('idle');
+    expect(revoked).toEqual([]);
+    store.clear();
+    expect(revoked).toEqual([]);
+  });
+});

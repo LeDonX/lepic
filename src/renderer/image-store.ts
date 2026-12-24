@@ -21,6 +21,8 @@ interface ImageEntry {
 export interface ImageStoreOptions {
   api: Pick<BooruApi, 'loadImage' | 'onImageProgress'>;
   maxEntries?: number;
+  /** 提供时改为自定义流式协议 URL，让 <img> 边收边解码（不经 IPC 回传字节） */
+  buildStreamUrl?(url: string, requestId: string): string;
   createObjectUrl?(blob: Blob): string;
   revokeObjectUrl?(url: string): void;
 }
@@ -29,6 +31,8 @@ export interface ImageStore {
   subscribe(url: string, listener: () => void): () => void;
   getSnapshot(url: string): ImageSnapshot;
   load(url: string): void;
+  markReady(url: string): void;
+  markError(url: string): void;
   clear(): void;
 }
 
@@ -70,6 +74,10 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
     entry.usedAt = sequence;
   };
 
+  const revokeIfBlob = (url: string | null): void => {
+    if (url !== null && url.startsWith('blob:')) revokeObjectUrl(url);
+  };
+
   const evict = (): void => {
     const candidates = [...entries.entries()]
       .filter(([, entry]) => entry.listeners.size === 0 && entry.snapshot.objectUrl !== null)
@@ -79,7 +87,8 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
       const candidate = candidates.shift();
       if (candidate === undefined) break;
       const [url, entry] = candidate;
-      if (entry.snapshot.objectUrl !== null) revokeObjectUrl(entry.snapshot.objectUrl);
+      if (entry.requestId !== null) requests.delete(entry.requestId);
+      revokeIfBlob(entry.snapshot.objectUrl);
       entries.delete(url);
     }
   };
@@ -90,6 +99,22 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
 
     const entry = entries.get(url);
     if (entry === undefined || entry.requestId !== progress.requestId) return;
+
+    if (progress.error !== undefined) {
+      requests.delete(progress.requestId);
+      entry.requestId = null;
+      entry.snapshot = {
+        ...entry.snapshot,
+        phase: 'error',
+        loaded: progress.loaded,
+        total: progress.total ?? entry.snapshot.total,
+        error: progress.error
+      };
+      notify(entry);
+      return;
+    }
+
+    if (entry.snapshot.phase === 'error') return;
 
     entry.snapshot = {
       ...entry.snapshot,
@@ -132,14 +157,25 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
     }
 
     const entry = getOrCreateEntry(url);
+    if (entry.requestId !== null) requests.delete(entry.requestId);
     sequence += 1;
     const requestId = `img-${sequence}`;
     entry.requestId = requestId;
-    entry.snapshot = { phase: 'loading', loaded: 0, total: null, objectUrl: null, error: null };
+    const streamUrl =
+      options.buildStreamUrl !== undefined ? options.buildStreamUrl(url, requestId) : null;
+    entry.snapshot = {
+      phase: 'loading',
+      loaded: 0,
+      total: null,
+      objectUrl: streamUrl,
+      error: null
+    };
     touch(entry);
     notify(entry);
     requests.set(requestId, url);
     ensureSubscription();
+
+    if (streamUrl !== null) return;
 
     void options.api
       .loadImage({ requestId, url })
@@ -187,6 +223,45 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
       });
   };
 
+  const markReady = (url: string): void => {
+    const entry = entries.get(url);
+    if (entry === undefined) return;
+    if (entry.snapshot.phase === 'ready') {
+      touch(entry);
+      return;
+    }
+    if (entry.requestId !== null) {
+      requests.delete(entry.requestId);
+      entry.requestId = null;
+    }
+    entry.snapshot = {
+      ...entry.snapshot,
+      phase: 'ready',
+      total: entry.snapshot.total ?? (entry.snapshot.loaded > 0 ? entry.snapshot.loaded : null),
+      error: null
+    };
+    touch(entry);
+    notify(entry);
+    evict();
+  };
+
+  const markError = (url: string): void => {
+    const entry = entries.get(url);
+    if (entry === undefined) return;
+    if (entry.snapshot.phase === 'error' || entry.snapshot.phase === 'ready') return;
+    // 保留 requestId，以便稍后到达的 images:progress 错误事件能覆盖为更精确的原因
+    entry.snapshot = {
+      ...entry.snapshot,
+      phase: 'error',
+      error: {
+        code: 'NETWORK',
+        message: '图片加载失败，请检查网络后重试',
+        retryable: true
+      }
+    };
+    notify(entry);
+  };
+
   const subscribe = (url: string, listener: () => void): (() => void) => {
     if (url === '') return () => undefined;
 
@@ -202,7 +277,7 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
 
   const clear = (): void => {
     for (const entry of entries.values()) {
-      if (entry.snapshot.objectUrl !== null) revokeObjectUrl(entry.snapshot.objectUrl);
+      revokeIfBlob(entry.snapshot.objectUrl);
     }
     entries.clear();
     requests.clear();
@@ -211,5 +286,5 @@ export function createImageStore(options: ImageStoreOptions): ImageStore {
     subscribed = false;
   };
 
-  return { subscribe, getSnapshot, load, clear };
+  return { subscribe, getSnapshot, load, markReady, markError, clear };
 }

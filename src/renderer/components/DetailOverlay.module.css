@@ -22,9 +22,20 @@
   pointer-events: none;
 }
 
+/* 先锋墨晕层：位于 backdrop 与 dialog 之间，仅作半透明不规则湿边提示，无子元素无 backdrop-filter */
+.inkWash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--detail-ink-wash);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .dialog {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -34,6 +45,22 @@
   background: var(--detail-ink-tint);
   outline: none;
   color: var(--text-primary);
+}
+
+/* 开合过渡期间提升裁切层并暂停内部多重 backdrop-filter，避免与底层模糊及裁切逐帧叠加 */
+.overlay[data-transitioning='true'] .inkWash,
+.overlay[data-transitioning='true'] .dialog {
+  will-change: clip-path, opacity;
+}
+
+.overlay[data-transitioning='true'] .topBar,
+.overlay[data-transitioning='true'] .navButtonSurface,
+.overlay[data-transitioning='true'] .dock,
+.overlay[data-transitioning='true'] .dockNotice,
+.overlay[data-transitioning='true'] .infoPanel,
+.overlay[data-transitioning='true'] .downloadVariantMenu,
+.overlay[data-transitioning='true'] .queue {
+  backdrop-filter: none;
 }
 
 .dialog[data-closing='true'] {
@@ -116,6 +143,16 @@
 .zoomBadge:hover {
   background: var(--primary);
   color: var(--on-primary);
+}
+
+/* 翻页按钮移动时的流光尾部轨迹画布（置于按钮下方、图片上方，不拦截交互） */
+.navTrailCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* 左右翻页箭头：默认居中在图片与边界之间，进入两侧留白区时磁吸弧线追随光标 */
@@ -284,7 +321,7 @@
 
 .image {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
@@ -300,15 +337,11 @@
   max-height: 100%;
 }
 
-.image[data-pending='true'] {
-  opacity: 0;
-}
-
-/* 缩略图直接按目标尺寸拉伸占位，大图解码就绪后柔和淡出 */
+/* 缩略图置于流式大图下方，未解码区域透出占位，整图就绪后柔和淡出 */
 .imagePlaceholder {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -908,7 +941,6 @@
     inset -1px 0 0 rgba(255, 255, 255, 0.3),
     inset 0 -1px 0 rgba(37, 41, 54, 0.07),
     var(--glass-shadow);
-  backdrop-filter: blur(22px) saturate(145%);
   pointer-events: none;
   opacity: 0;
   transform: translateY(14px) scale(0.96);
@@ -931,6 +963,7 @@
 .queueSlot[data-open='true'] .queue {
   opacity: 1;
   transform: translateY(0) scale(1);
+  backdrop-filter: blur(22px) saturate(145%);
   pointer-events: auto;
 }
 

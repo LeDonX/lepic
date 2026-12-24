@@ -38,7 +38,7 @@ import { createViewsListHandler } from '@main/ipc/handlers/views-list';
 import { createViewsMarkHandler } from '@main/ipc/handlers/views-mark';
 import { getConfigPath, readConfig, writeConfig } from '@main/network/hostmap';
 import { getHttpClient } from '@main/network/http-site';
-import type { ImageTransport } from '@main/network/image-loader';
+import { type ImageTransport, openImageStream } from '@main/network/image-loader';
 import { applyProxyConfig, getProxyStatus, onProxyStatusChange } from '@main/network/proxy';
 import { getSession } from '@main/network/sessions';
 import { getSiteAdapter, setProviderKeySource } from '@main/sites/adapters';
@@ -56,15 +56,25 @@ import { CF_CLEARANCE_COOKIE } from '@shared/cf';
 import { imageHostSite } from '@shared/constants';
 import type { DownloadProgressEvent } from '@shared/downloads';
 import { createAppError } from '@shared/errors';
+import { IMAGE_PROTOCOL_SCHEME, parseImageProtocolUrl } from '@shared/image-protocol';
 import {
   type FollowsUpdatedEvent,
+  type ImageProgress,
   IPC_CHANNELS,
   type SettingsDestinationChangedEvent,
   type ViewsUpdatedEvent
 } from '@shared/ipc-contract';
 import { FOLLOW_REFRESH_LIMIT } from '@shared/subscriptions';
 import type { UpdateState } from '@shared/updates';
-import { app, BrowserWindow, dialog, ipcMain, type OpenDialogOptions, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  type OpenDialogOptions,
+  protocol,
+  shell
+} from 'electron';
 import { autoUpdater } from 'electron-updater';
 
 /** DR-028：图片与站点共用 session，才能继承 hostmap / cookie / 代理配置 */
@@ -394,6 +404,24 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.updatesDownload, () => updates.download());
   ipcMain.handle(IPC_CHANNELS.updatesInstall, () => updates.install());
   ipcMain.handle(IPC_CHANNELS.diagRun, (_event, raw: unknown) => runDiagnostics(raw));
+  const broadcastImageProgress = (progress: ImageProgress): void => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
+        window.webContents.send(IPC_CHANNELS.imagesProgress, progress);
+      }
+    }
+  };
+  protocol.handle(IMAGE_PROTOCOL_SCHEME, (request) => {
+    const parsed = parseImageProtocolUrl(request.url);
+    if (parsed === null) {
+      return new Response(null, { status: 400, headers: { 'cache-control': 'no-store' } });
+    }
+    return openImageStream(parsed, {
+      transport: imageTransport,
+      signal: request.signal,
+      onProgress: broadcastImageProgress
+    });
+  });
   ipcMain.handle(IPC_CHANNELS.imagesFetch, (event, raw: unknown) =>
     fetchImage(raw, (progress) => {
       if (!event.sender.isDestroyed()) {
