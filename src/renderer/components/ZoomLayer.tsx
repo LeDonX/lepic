@@ -30,6 +30,8 @@ export interface ZoomLayerProps {
   onImageLoad?: () => void;
   /** 图像加载或解码失败时通知父级切换错误态并保留缩略图 */
   onImageError?: () => void;
+  /** 拖拽开始/结束回调，用于拖动期间动态降级浮层模糊并暂停额外测量 */
+  onDragStateChange?: (dragging: boolean) => void;
   /** 加载进度/错误浮层，不参与缩放变换 */
   children?: ReactNode;
 }
@@ -40,6 +42,13 @@ interface DragState {
   startY: number;
   offsetX: number;
   offsetY: number;
+  latest: ViewerTransform;
+  moved: boolean;
+  bounds: { content: ViewerSize; viewport: ViewerSize } | null;
+}
+
+function formatStageTransform(transform: ViewerTransform): string {
+  return `translate3d(${transform.offsetX}px, ${transform.offsetY}px, 0) scale(${transform.zoom})`;
 }
 
 /**
@@ -60,12 +69,15 @@ export function ZoomLayer({
   imageRectGetterRef,
   onImageLoad,
   onImageError,
+  onDragStateChange,
   children
 }: ZoomLayerProps): ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const dragRafRef = useRef<number | null>(null);
   const [decodedSrc, setDecodedSrc] = useState<string | null>(null);
 
   const activeSrc = originalSrc ?? sampleSrc;
@@ -139,8 +151,20 @@ export function ZoomLayer({
         x: event.clientX - rect.left - rect.width / 2,
         y: event.clientY - rect.top - rect.height / 2
       };
-      const nextZoom = stepZoom(transform.zoom, event.deltaY < 0 ? 1 : -1);
-      onTransformChange(clampTransform(zoomAtPoint(transform, nextZoom, pointer, { x: 0, y: 0 })));
+      const baseTransform = dragRef.current?.latest ?? transform;
+      const nextZoom = stepZoom(baseTransform.zoom, event.deltaY < 0 ? 1 : -1);
+      const nextTransform = clampTransform(
+        zoomAtPoint(baseTransform, nextZoom, pointer, { x: 0, y: 0 })
+      );
+      if (dragRef.current !== null) {
+        dragRef.current.latest = nextTransform;
+        dragRef.current.offsetX = nextTransform.offsetX;
+        dragRef.current.offsetY = nextTransform.offsetY;
+        dragRef.current.startX = event.clientX;
+        dragRef.current.startY = event.clientY;
+        dragRef.current.moved = false;
+      }
+      onTransformChange(nextTransform);
     };
 
     element.addEventListener('wheel', handleWheel, { passive: false });
@@ -149,15 +173,36 @@ export function ZoomLayer({
     };
   }, [clampTransform, onTransformChange, transform]);
 
+  useEffect(() => {
+    return () => {
+      if (dragRafRef.current !== null) {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
+      }
+      if (dragRef.current !== null) {
+        dragRef.current = null;
+        onDragStateChange?.(false);
+      }
+    };
+  }, [onDragStateChange]);
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (!zoomed || event.button !== 0) return;
+    if (dragRafRef.current !== null) {
+      window.cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       offsetX: transform.offsetX,
-      offsetY: transform.offsetY
+      offsetY: transform.offsetY,
+      latest: transform,
+      moved: false,
+      bounds: measureBounds()
     };
+    onDragStateChange?.(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -165,20 +210,48 @@ export function ZoomLayer({
     const drag = dragRef.current;
     if (drag === null || drag.pointerId !== event.pointerId) return;
 
-    onTransformChange(
-      clampTransform({
-        ...transform,
-        offsetX: drag.offsetX + event.clientX - drag.startX,
-        offsetY: drag.offsetY + event.clientY - drag.startY
-      })
-    );
+    const candidate: ViewerTransform = {
+      ...drag.latest,
+      offsetX: drag.offsetX + event.clientX - drag.startX,
+      offsetY: drag.offsetY + event.clientY - drag.startY
+    };
+    const next =
+      drag.bounds === null
+        ? candidate
+        : clampViewerOffset(candidate, drag.bounds.content, drag.bounds.viewport);
+    if (next.offsetX === drag.latest.offsetX && next.offsetY === drag.latest.offsetY) return;
+
+    drag.latest = next;
+    drag.moved = true;
+    if (dragRafRef.current === null) {
+      dragRafRef.current = window.requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        const activeDrag = dragRef.current;
+        const stage = stageRef.current;
+        if (activeDrag !== null && stage !== null) {
+          stage.style.transform = formatStageTransform(activeDrag.latest);
+        }
+      });
+    }
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>): void => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
+    const drag = dragRef.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
+    if (dragRafRef.current !== null) {
+      window.cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (drag.moved && stageRef.current !== null) {
+      stageRef.current.style.transform = formatStageTransform(drag.latest);
+    }
+    onDragStateChange?.(false);
+    if (drag.moved) {
+      onTransformChange(drag.latest);
     }
   };
 
@@ -196,9 +269,10 @@ export function ZoomLayer({
       onDoubleClick={onReset}
     >
       <div
+        ref={stageRef}
         className={styles.stage}
         style={{
-          transform: `translate(${transform.offsetX}px, ${transform.offsetY}px) scale(${transform.zoom})`
+          transform: formatStageTransform(transform)
         }}
       >
         <div

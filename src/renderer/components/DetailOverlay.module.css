@@ -47,20 +47,31 @@
   color: var(--text-primary);
 }
 
-/* 开合过渡期间提升裁切层并暂停内部多重 backdrop-filter，避免与底层模糊及裁切逐帧叠加 */
-.overlay[data-transitioning='true'] .inkWash,
-.overlay[data-transitioning='true'] .dialog {
-  will-change: clip-path, opacity;
-}
-
+/* 开合过渡期间隐藏浮层控件并暂停其 backdrop-filter，避免与 clip-path 裁切叠加导致闪烁或末帧跳变。
+   不对 .inkWash / .dialog 设 will-change: clip-path，避免 Windows Acrylic 窗口下 GPU 蒙版瓦片闪烁。 */
 .overlay[data-transitioning='true'] .topBar,
-.overlay[data-transitioning='true'] .navButtonSurface,
 .overlay[data-transitioning='true'] .dock,
 .overlay[data-transitioning='true'] .dockNotice,
 .overlay[data-transitioning='true'] .infoPanel,
 .overlay[data-transitioning='true'] .downloadVariantMenu,
-.overlay[data-transitioning='true'] .queue {
+.overlay[data-transitioning='true'] .queue,
+.overlay[data-transitioning='true'] .navButton {
+  opacity: 0;
+  pointer-events: none;
   backdrop-filter: none;
+}
+
+.overlay[data-dragging='true'] .topBar,
+.overlay[data-dragging='true'] .dock,
+.overlay[data-dragging='true'] .dockNotice,
+.overlay[data-dragging='true'] .infoPanel,
+.overlay[data-dragging='true'] .downloadVariantMenu,
+.overlay[data-dragging='true'] .queue {
+  backdrop-filter: none;
+}
+
+.overlay[data-dragging='true'] .stage {
+  will-change: transform;
 }
 
 .dialog[data-closing='true'] {
@@ -155,8 +166,13 @@
   pointer-events: none;
 }
 
-/* 左右翻页箭头：默认居中在图片与边界之间，进入两侧留白区时磁吸弧线追随光标 */
+/* 左右翻页按钮：与顶栏/底坞同系极简无磨砂实体圆盘，无 hover 态避免追随期间视觉跳变 */
 .navButton {
+  --nav-bg: var(--bg-surface);
+  --nav-border: var(--border);
+  --nav-shadow: 0 4px 16px rgba(37, 41, 54, 0.1), 0 1px 3px rgba(37, 41, 54, 0.06);
+  --nav-ink: var(--text-primary);
+
   position: absolute;
   top: 0;
   left: 0;
@@ -169,37 +185,40 @@
   border-radius: 50%;
   background: transparent;
   place-items: center;
-  color: var(--text-primary);
+  color: var(--nav-ink);
   cursor: pointer;
   transform: translate3d(32px, 50vh, 0) translate(-50%, -50%);
   will-change: transform;
-  transition: color var(--motion-fast) ease-out;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .navButton {
+  --nav-bg: rgba(248, 252, 255, 0.94);
+  --nav-border: var(--glass-border);
+  --nav-shadow: var(--glass-shadow);
+  --nav-ink: var(--text-primary);
+}
+
+:global(html[data-theme='dark']) .navButton {
+  --nav-bg: var(--bg-surface);
+  --nav-border: var(--glass-border);
+  --nav-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  --nav-ink: var(--text-primary);
 }
 
 .navButtonSurface {
   position: absolute;
   inset: 0;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--nav-border);
   border-radius: 50%;
-  background: var(--glass-control) var(--glass-surface-strong);
-  box-shadow: var(--glass-control-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(155%);
+  background: var(--nav-bg);
+  box-shadow: var(--nav-shadow);
   pointer-events: none;
   opacity: 1;
+  scale: 1;
   will-change: transform;
   transition:
     opacity 150ms ease-out,
-    background-color var(--motion-fast) ease-out,
-    border-color var(--motion-fast) ease-out,
-    box-shadow 220ms ease-out,
-    filter 100ms ease-out;
-}
-
-.navButton[data-following='true']:not(:disabled) .navButtonSurface {
-  border-color: var(--glass-highlight);
-  box-shadow:
-    var(--glass-control-shadow),
-    0 8px 24px rgba(35, 45, 67, 0.16);
+    scale 120ms cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
 .navButtonIcon {
@@ -213,17 +232,9 @@
   transition: opacity 150ms ease-out;
 }
 
-.navButton:hover:not(:disabled) {
-  color: var(--on-primary);
-}
-
-.navButton:hover:not(:disabled) .navButtonSurface {
-  background-color: var(--primary);
-  border-color: transparent;
-}
-
 .navButton:active:not(:disabled) .navButtonSurface {
-  filter: brightness(0.95);
+  scale: 0.94;
+  transition-duration: 90ms;
 }
 
 .navButton:focus-visible {
@@ -237,7 +248,7 @@
 
 .navButton:disabled .navButtonSurface,
 .navButton:disabled .navButtonIcon {
-  opacity: 0.22;
+  opacity: 0.28;
 }
 
 .overlay[data-info='true'] {
@@ -264,10 +275,7 @@
 .overlay[data-idle='true'] .navButtonSurface {
   transition:
     opacity 320ms ease-out,
-    background-color var(--motion-fast) ease-out,
-    border-color var(--motion-fast) ease-out,
-    box-shadow 220ms ease-out,
-    filter 100ms ease-out;
+    scale 120ms cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
 /* 画布始终保持完整尺寸：信息卡与底部队列浮在图片上方，不挤压画面 */
@@ -386,29 +394,44 @@
 
 .loadError {
   display: flex;
-  max-width: 340px;
+  width: min(100%, 340px);
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-surface);
-  box-shadow: var(--shadow-card);
+  align-items: center;
+  gap: 8px;
+  padding: 20px 26px 22px;
+  border: 1px solid rgba(239, 111, 115, 0.3);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(239, 111, 115, 0.14) 0%, transparent 62%),
+    var(--glass-surface-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur, 18px)) saturate(145%);
   text-align: center;
 }
 
 .loadErrorTitle {
   margin: 0;
-  color: var(--text-primary);
-  font-size: var(--text-sm);
+  color: #462f37;
+  font-size: 16px;
   font-weight: 600;
+  letter-spacing: 0.015em;
 }
 
 .loadErrorDetail {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
+  color: #6d5860;
+  font-size: 12.5px;
   line-height: 1.6;
+}
+
+:global(html[data-theme='dark']) .loadErrorTitle {
+  color: #f6e4e6;
+}
+
+:global(html[data-theme='dark']) .loadErrorDetail {
+  color: #b89ca0;
 }
 
 .retryButton {

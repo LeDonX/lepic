@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 
 import styles from './DetailOverlay.module.css';
 
-const TAG_TYPE_LABELS: Record<TagType, string> = {
+export const TAG_TYPE_LABELS: Record<TagType, string> = {
   general: '常规',
   artist: '画师',
   copyright: '作品',
@@ -15,7 +15,7 @@ const FEATURED_TYPES: readonly TagType[] = ['artist', 'character', 'copyright'];
 
 export interface TagListProps {
   tags: readonly PostTag[];
-  onTagSearch(name: string): void;
+  onTagSearch(name: string, type?: TagType): void;
 }
 
 /**
@@ -51,7 +51,7 @@ export function TagList({ tags, onTagSearch }: TagListProps): ReactElement {
           type="button"
           className={styles.tagItem}
           title={`搜索标签 ${tag.name}（${label}）`}
-          onClick={() => onTagSearch(tag.name)}
+          onClick={() => onTagSearch(tag.name, type)}
         >
           <span className={styles.tagName}>{tag.name}</span>
         </button>

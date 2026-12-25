@@ -1,0 +1,288 @@
+.root {
+  --ill-ink: #476282;
+  --ill-ink-soft: rgba(71, 98, 130, 0.42);
+  --ill-glass: rgba(255, 255, 255, 0.84);
+  --ill-glass-alt: rgba(235, 244, 255, 0.72);
+  --ill-glass-stroke: rgba(255, 255, 255, 0.96);
+  --ill-card-shadow: rgba(65, 96, 142, 0.11);
+  --ill-sky: #6fb2ff;
+  --ill-sky-deep: #3d7ec4;
+  --ill-sky-soft: #d6eaff;
+  --ill-lavender: #b4a7ff;
+  --ill-lavender-soft: #e9e5ff;
+  --ill-pink: #f47299;
+  --ill-pink-soft: #ffe2ec;
+  --ill-amber: #f5b14c;
+  --ill-amber-soft: #fff1d6;
+  --ill-coral: #ef6f73;
+  --ill-coral-soft: #ffe4e6;
+  --ill-mint: #4ec4a0;
+  --ill-mint-soft: #dcf7ee;
+  --ill-halo: rgba(132, 184, 250, 0.24);
+  --ill-halo-error: rgba(244, 128, 136, 0.2);
+  --ill-halo-warn: rgba(245, 177, 76, 0.2);
+  --ill-halo-rose: rgba(244, 114, 153, 0.2);
+  --ill-halo-lavender: rgba(180, 167, 255, 0.24);
+
+  display: block;
+  width: 204px;
+  height: 148px;
+  margin-bottom: 0;
+  overflow: visible;
+  user-select: none;
+}
+
+.compact {
+  width: 144px;
+  height: 104px;
+  margin-bottom: 0;
+}
+
+.inlineCompact {
+  width: 96px;
+  height: 70px;
+  flex: none;
+  margin-bottom: 0;
+}
+
+:global(html[data-theme='dark']) .root {
+  --ill-ink: #b9cae4;
+  --ill-ink-soft: rgba(185, 202, 228, 0.42);
+  --ill-glass: rgba(40, 49, 66, 0.86);
+  --ill-glass-alt: rgba(31, 39, 54, 0.78);
+  --ill-glass-stroke: rgba(196, 214, 245, 0.28);
+  --ill-card-shadow: rgba(0, 0, 0, 0.34);
+  --ill-sky: #6fa8ff;
+  --ill-sky-deep: #96c2ff;
+  --ill-sky-soft: rgba(76, 141, 255, 0.22);
+  --ill-lavender: #a99aff;
+  --ill-lavender-soft: rgba(154, 136, 255, 0.2);
+  --ill-pink: #ff8aa8;
+  --ill-pink-soft: rgba(255, 122, 158, 0.2);
+  --ill-amber: #f3bc62;
+  --ill-amber-soft: rgba(243, 188, 98, 0.2);
+  --ill-coral: #ff8285;
+  --ill-coral-soft: rgba(255, 107, 107, 0.22);
+  --ill-mint: #5bd2ad;
+  --ill-mint-soft: rgba(78, 196, 160, 0.2);
+  --ill-halo: rgba(88, 146, 255, 0.22);
+  --ill-halo-error: rgba(255, 107, 107, 0.18);
+  --ill-halo-warn: rgba(243, 188, 98, 0.18);
+  --ill-halo-rose: rgba(255, 122, 158, 0.18);
+  --ill-halo-lavender: rgba(154, 136, 255, 0.2);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.floatSlow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illFloat 4.8s ease-in-out infinite;
+}
+
+.floatAlt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illFloatAlt 5.4s ease-in-out infinite;
+}
+
+.pulseSoft {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illPulse 3.2s ease-in-out infinite;
+}
+
+.spinSlow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illSpin 9s linear infinite;
+}
+
+.spinReverse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illSpinReverse 12s linear infinite;
+}
+
+.bobFast {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illBob 1.9s ease-in-out infinite;
+}
+
+.driftX {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illDriftX 5.8s ease-in-out infinite;
+}
+
+.shimmerBar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: illShimmerSlide 2.2s ease-in-out infinite;
+}
+
+.progressSweep {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illProgressSweep 1.8s ease-in-out infinite;
+}
+
+.cardWaveA {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illCardWave 2.4s ease-in-out infinite;
+}
+
+.cardWaveB {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illCardWave 2.4s ease-in-out 0.32s infinite;
+}
+
+.cardWaveC {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illCardWave 2.4s ease-in-out 0.64s infinite;
+}
+
+@keyframes illFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes illFloatAlt {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+
+@keyframes illPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes illSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes illSpinReverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes illBob {
+  0%,
+  100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+@keyframes illDriftX {
+  0%,
+  100% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes illShimmerSlide {
+  0% {
+    opacity: 0.55;
+    transform: scaleX(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.04);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scaleX(0.94);
+  }
+}
+
+@keyframes illProgressSweep {
+  0% {
+    transform: translateX(-18px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateX(18px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-18px);
+    opacity: 0.45;
+  }
+}
+
+@keyframes illCardWave {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+:global(:root[data-motion='reduced']) .floatSlow,
+:global(:root[data-motion='reduced']) .floatAlt,
+:global(:root[data-motion='reduced']) .pulseSoft,
+:global(:root[data-motion='reduced']) .spinSlow,
+:global(:root[data-motion='reduced']) .spinReverse,
+:global(:root[data-motion='reduced']) .bobFast,
+:global(:root[data-motion='reduced']) .driftX,
+:global(:root[data-motion='reduced']) .shimmerBar,
+:global(:root[data-motion='reduced']) .progressSweep,
+:global(:root[data-motion='reduced']) .cardWaveA,
+:global(:root[data-motion='reduced']) .cardWaveB,
+:global(:root[data-motion='reduced']) .cardWaveC {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-motion='system']) .floatSlow,
+  :global(:root[data-motion='system']) .floatAlt,
+  :global(:root[data-motion='system']) .pulseSoft,
+  :global(:root[data-motion='system']) .spinSlow,
+  :global(:root[data-motion='system']) .spinReverse,
+  :global(:root[data-motion='system']) .bobFast,
+  :global(:root[data-motion='system']) .driftX,
+  :global(:root[data-motion='system']) .shimmerBar,
+  :global(:root[data-motion='system']) .progressSweep,
+  :global(:root[data-motion='system']) .cardWaveA,
+  :global(:root[data-motion='system']) .cardWaveB,
+  :global(:root[data-motion='system']) .cardWaveC {
+    animation: none;
+  }
+}

@@ -1,4 +1,4 @@
-import type { Post } from '@shared/models';
+import type { Post, TagType } from '@shared/models';
 import { SITE_LABELS } from '@shared/sites';
 import { formatFileSize } from '@shared/viewer';
 import type { ReactElement, Ref } from 'react';
@@ -31,7 +31,7 @@ export interface DetailInfoPanelProps {
   expanded: boolean;
   post: Post;
   panelRef?: Ref<HTMLElement>;
-  onTagSearch(name: string): void;
+  onTagSearch(name: string, type?: TagType): void;
 }
 
 /**

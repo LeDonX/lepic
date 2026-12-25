@@ -5,10 +5,10 @@ import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { HomeToolbar } from '@renderer/components/HomeToolbar';
+import { LoadingState } from '@renderer/components/LoadingState';
 import { MasonryGrid } from '@renderer/components/MasonryGrid';
 import { SearchBar } from '@renderer/components/SearchBar';
-import { Button } from '@renderer/components/ui/Button';
-import { Icon } from '@renderer/components/ui/Icon';
+import { TagViewHeader } from '@renderer/components/TagViewHeader';
 import { type AnySiteId, isProviderSiteId, isSiteId } from '@shared/constants';
 import {
   describeBatchSummary,
@@ -19,15 +19,18 @@ import {
 } from '@shared/download-batch';
 import type { AppError, Result } from '@shared/errors';
 import type { HistoryDirection } from '@shared/ipc-contract';
-import type { Post, PostPage } from '@shared/models';
+import type { Post, PostPage, TagType } from '@shared/models';
 import { mergePosts } from '@shared/posts';
 import { hasProviderKey, type ProvidersConfig } from '@shared/providers';
 import {
+  compareRankingPeriods,
   defaultRankingPeriod,
   formatRankingPeriodLabel,
+  RANKING_KINDS,
   RANKING_LABELS,
   type RankingKind,
   type RankingPeriod,
+  rankingPeriodKey,
   rankingSupportsPaging,
   sameRankingPeriod
 } from '@shared/rankings';
@@ -60,6 +63,14 @@ interface FeedSnapshot {
   viewedIds: ReadonlySet<number>;
   favoriteIds: ReadonlySet<number>;
   tagView: string | null;
+  tagType: TagType | null;
+}
+
+function snapshotBackLabel(snapshot: FeedSnapshot | undefined): string {
+  if (snapshot === undefined) return '首页';
+  if (snapshot.tagView !== null) return snapshot.tagView;
+  if (snapshot.mode === 'search' && snapshot.query !== '') return '搜索结果';
+  return '首页';
 }
 
 /** 只追加已看 id，避免无新 id 时改引用触发多余渲染 */
@@ -134,6 +145,8 @@ export function SearchPage(): ReactElement {
   const [pendingBatch, setPendingBatch] = useState<Post[] | null>(null);
   // 点击详情标签后进入的标签视图：展示标签名、关注按钮与返回入口
   const [tagView, setTagView] = useState<string | null>(null);
+  const [tagType, setTagType] = useState<TagType | null>(null);
+  const [backTargetLabel, setBackTargetLabel] = useState('首页');
   const [followedTags, setFollowedTags] = useState<ReadonlySet<string>>(() => new Set());
   const [followPending, setFollowPending] = useState(false);
   const [followError, setFollowError] = useState<string | null>(null);
@@ -702,7 +715,8 @@ export function SearchPage(): ReactElement {
     blacklistFiltered,
     viewedIds: viewedRef.current,
     favoriteIds: favoriteRef.current,
-    tagView
+    tagView,
+    tagType
   });
 
   const restoreViewSnapshot = (snapshot: FeedSnapshot): void => {
@@ -724,6 +738,10 @@ export function SearchPage(): ReactElement {
     updateViewed(() => snapshot.viewedIds);
     updateFavorites(() => snapshot.favoriteIds);
     setTagView(snapshot.tagView);
+    setTagType(snapshot.tagType);
+    setBackTargetLabel(
+      snapshotBackLabel(historyRef.current.back[historyRef.current.back.length - 1])
+    );
     setViewerIndex(null);
     setSelectMode(false);
     setContextMenu(null);
@@ -738,18 +756,23 @@ export function SearchPage(): ReactElement {
   const clearTagNavigation = (): void => {
     historyRef.current = { back: [], forward: [] };
     setTagView(null);
+    setTagType(null);
+    setBackTargetLabel('首页');
     setFollowError(null);
     setFollowNotice(null);
   };
 
-  const handleTagSearch = (name: string): void => {
+  const handleTagSearch = (name: string, nextType?: TagType): void => {
     setViewerIndex(null);
     const trimmed = name.trim();
     if (trimmed === '') return;
-    historyRef.current.back.push(captureViewSnapshot());
+    const previousSnapshot = captureViewSnapshot();
+    historyRef.current.back.push(previousSnapshot);
     // 新跳转后旧的前进记录失效，与浏览器前进后退语义一致
     historyRef.current.forward = [];
+    setBackTargetLabel(snapshotBackLabel(previousSnapshot));
     setTagView(trimmed);
+    setTagType(nextType ?? null);
     setFollowError(null);
     setFollowNotice(null);
     // 从查看器发起新查询时无条件重置列表，同时作废旧的在途翻页请求
@@ -871,89 +894,53 @@ export function SearchPage(): ReactElement {
 
   return (
     <main className="search-page">
-      {/* 02 §2.1 / DR-096：工具栏固定四项顺序，单行不换行；时间控件常显 */}
-      <HomeToolbar
-        site={site}
-        sites={SEARCH_SITE_TABS}
-        isSiteDisabled={(id) => !siteKeyReady(providers, id)}
-        siteDisabledReason="未配置 API key，请在设置 → 图库服务中填写"
-        onSiteChange={handleSiteChange}
-        search={
-          <SearchBar
-            site={site}
-            disabled={loading}
-            suggestEnabled={siteSupports(site, 'suggest')}
-            history={history}
-            onSubmit={handleSubmit}
-            onSelectHistory={handleSubmit}
-            onDeleteHistory={handleDeleteHistory}
-            onClearHistory={handleClearHistory}
-          />
-        }
-        rankingKind={period.kind}
-        rankingsEnabled={rankingsEnabled}
-        onRankingKindChange={handleRankingKindChange}
-        period={period}
-        onPeriodChange={applyPeriod}
-      />
-
       {tagView !== null ? (
-        <section className={styles.tagHeader} aria-label="标签视图">
-          <Button
-            size="sm"
-            variant="ghost"
-            type="button"
-            className={styles.tagBack}
-            onClick={handleTagBack}
-          >
-            <Icon name="back" />
-            返回
-          </Button>
-          <span className={styles.tagDivider} aria-hidden="true" />
-          <span className={styles.tagGlyph} aria-hidden="true">
-            #
-          </span>
-          <div className={styles.tagHeading}>
-            <span className={styles.tagEyebrow}>标签</span>
-            <h2 className={styles.tagTitle} title={tagView}>
-              {tagView}
-            </h2>
-          </div>
-          <div className={styles.tagTrailing}>
-            {followError !== null ? (
-              <p className={styles.tagNoticeError} role="alert">
-                {followError}
-              </p>
-            ) : followNotice !== null ? (
-              <p className={styles.tagNotice} role="status">
-                {followNotice}
-              </p>
-            ) : null}
-            <Button
-              size="sm"
-              variant={followFollowed ? 'secondary' : 'primary'}
-              type="button"
-              className={styles.tagFollow}
-              data-followed={followFollowed ? 'true' : undefined}
-              loading={followPending}
-              disabled={followSite === undefined || followTarget === null}
-              title={
-                followSite === undefined
-                  ? '仅 booru 站点支持关注标签'
-                  : followTarget === null
-                    ? '该标签无法关注'
-                    : followFollowed
-                      ? '取消关注'
-                      : '关注该标签，新作品会出现在关注动态'
-              }
-              onClick={handleToggleFollow}
-            >
-              {!followPending ? <Icon name={followFollowed ? 'check' : 'plus'} /> : null}
-              {followFollowed ? '已关注' : '关注'}
-            </Button>
-          </div>
-        </section>
-      ) : null}
+        <TagViewHeader
+          tag={tagView}
+          tagType={tagType}
+          backLabel={backTargetLabel}
+          followed={followFollowed}
+          followPending={followPending}
+          followDisabled={followSite === undefined || followTarget === null}
+          followDisabledReason={
+            followSite === undefined
+              ? '仅 booru 站点支持关注标签'
+              : followTarget === null
+                ? '该标签无法关注'
+                : undefined
+          }
+          followNotice={followNotice}
+          followError={followError}
+          onBack={handleTagBack}
+          onToggleFollow={handleToggleFollow}
+        />
+      ) : (
+        /* 02 §2.1 / DR-096：工具栏固定四项顺序，单行不换行；时间控件常显 */
+        <HomeToolbar
+          site={site}
+          sites={SEARCH_SITE_TABS}
+          isSiteDisabled={(id) => !siteKeyReady(providers, id)}
+          siteDisabledReason="未配置 API key，请在设置 → 图库服务中填写"
+          onSiteChange={handleSiteChange}
+          search={
+            <SearchBar
+              site={site}
+              disabled={loading}
+              suggestEnabled={siteSupports(site, 'suggest')}
+              history={history}
+              onSubmit={handleSubmit}
+              onSelectHistory={handleSubmit}
+              onDeleteHistory={handleDeleteHistory}
+              onClearHistory={handleClearHistory}
+            />
+          }
+          rankingKind={period.kind}
+          rankingsEnabled={rankingsEnabled}
+          onRankingKindChange={handleRankingKindChange}
+          period={period}
+          onPeriodChange={applyPeriod}
+        />
+      )}
 
       {hasHints ? (
         <div className={styles.hints}>
@@ -1024,33 +1011,60 @@ export function SearchPage(): ReactElement {
             onOpen={handleOpenPost}
           />
         ) : loading ? (
-          <div className="state-view" role="status">
-            <p className="state-view__title">
-              {feedMode === 'home' ? '正在加载首页…' : '正在搜索…'}
-            </p>
-            {site === 'konachan' ? (
-              <p className="state-view__description">
-                正在通过 Cloudflare 验证，首次访问可能需要 10~25 秒，请稍候。
-              </p>
-            ) : null}
-          </div>
+          <LoadingState
+            illustration={site === 'konachan' ? 'loading-verify' : 'loading-gallery'}
+            title={
+              tagView !== null
+                ? `正在加载「${tagView}」`
+                : feedMode === 'home'
+                  ? '正在加载首页'
+                  : '正在搜索'
+            }
+            description={
+              tagView !== null
+                ? '正在整理该标签下的精选作品'
+                : feedMode === 'home'
+                  ? '正在为你拉取最新画作与榜单'
+                  : '正在检索匹配的标签与作品'
+            }
+            hint={
+              site === 'konachan'
+                ? '正在通过 Cloudflare 验证，首次访问可能需要 10~25 秒，请稍候。'
+                : undefined
+            }
+          />
         ) : showEmptyResult ? (
           feedMode === 'home' ? (
-            <EmptyState title="该榜单暂时没有结果" description="试试换一个日期或榜单类型" />
+            <EmptyState
+              title="该榜单暂时没有结果"
+              description="试试换一个日期或榜单类型"
+              illustration="empty-calendar"
+            />
+          ) : tagView !== null ? (
+            <EmptyState
+              title={`标签「${tagView}」暂无图片`}
+              description="试试返回或浏览其他标签"
+              illustration="empty-results"
+            />
           ) : (
-            <EmptyState title="没有匹配的图片" description="试试减少标签或换用更宽泛的查询" />
+            <EmptyState
+              title="没有匹配的图片"
+              description="试试减少标签或换用更宽泛的查询"
+              illustration="empty-results"
+            />
           )
         ) : (
           <EmptyState
             title="输入标签开始搜索"
             description="支持 rating:s、score:>=100、order:score 等原站语法"
+            illustration="search-idle"
           />
         )}
       </section>
 
       {error !== null && posts.length > 0 ? (
         <div className="search-page__footer-error">
-          <ErrorState error={error} onRetry={handleRetry} />
+          <ErrorState error={error} onRetry={handleRetry} compact />
         </div>
       ) : null}
 

@@ -188,6 +188,41 @@ export function sameRankingPeriod(a: RankingPeriod, b: RankingPeriod): boolean {
   }
 }
 
+/** 期榜缓存键：同站点的同一种榜单与时间范围共享唯一键值 */
+export function rankingPeriodKey(period: RankingPeriod): string {
+  switch (period.kind) {
+    case 'popular':
+      return 'popular';
+    case 'day':
+      return `day:${formatRankingDateInput(period.date)}`;
+    case 'week':
+      return `week:${formatRankingDateInput(period.range.from)}..${formatRankingDateInput(period.range.to)}`;
+    case 'month':
+      return `month:${period.date.year}-${pad2(period.date.month)}`;
+  }
+}
+
+/**
+ * 比较两个期榜的切换方向：先按榜单 tab 顺序比较（热门 < 日 < 周 < 月），
+ * 同榜类再按日期先后比较；返回负数表示向左/更早，正数表示向右/更晚，0 表示相同。
+ */
+export function compareRankingPeriods(a: RankingPeriod, b: RankingPeriod): number {
+  const kindDiff = RANKING_KINDS.indexOf(a.kind) - RANKING_KINDS.indexOf(b.kind);
+  if (kindDiff !== 0) return kindDiff;
+  switch (a.kind) {
+    case 'popular':
+      return 0;
+    case 'day':
+    case 'month':
+      return b.kind === a.kind ? compareRankingDates(a.date, b.date) : 0;
+    case 'week':
+      if (b.kind !== 'week') return 0;
+      return (
+        compareRankingDates(a.range.from, b.range.from) || compareRankingDates(a.range.to, b.range.to)
+      );
+  }
+}
+
 /** 与 `<input type="date">` 的 value 格式一致 */
 export function formatRankingDateInput(date: RankingDate): string {
   return `${date.year}-${pad2(date.month)}-${pad2(date.day)}`;

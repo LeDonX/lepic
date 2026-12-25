@@ -1,4 +1,5 @@
 import { ErrorState } from '@renderer/components/ErrorState';
+import { LoadingState } from '@renderer/components/LoadingState';
 import { ProgressBar } from '@renderer/components/ProgressBar';
 import { Button } from '@renderer/components/ui/Button';
 import { Select } from '@renderer/components/ui/Select';
@@ -413,7 +414,13 @@ export function SettingsPage(): ReactElement {
               loadSettings();
             }}
           />
-        ) : null}
+        ) : (
+          <LoadingState
+            illustration="loading-settings"
+            title="正在读取设置"
+            description="正在加载你的外观、网络与下载偏好"
+          />
+        )}
       </main>
     );
   }

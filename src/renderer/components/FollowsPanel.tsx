@@ -1,6 +1,7 @@
 import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
+import { LoadingState } from '@renderer/components/LoadingState';
 import { PostCard } from '@renderer/components/PostCard';
 import { type AnySiteId, type SiteId } from '@shared/constants';
 import type { AppError } from '@shared/errors';
@@ -362,9 +363,11 @@ export function FollowsPanel({
   const renderBody = (): ReactElement => {
     if (loading && timeline === null) {
       return (
-        <div className="state-view" role="status">
-          <p className="state-view__title">正在读取关注…</p>
-        </div>
+        <LoadingState
+          illustration="loading-follows"
+          title="正在读取关注"
+          description="正在整理画师与标签的最新动态"
+        />
       );
     }
     if (error !== null) {
@@ -382,6 +385,7 @@ export function FollowsPanel({
         <EmptyState
           title="还没有关注"
           description="在查看器标签旁点 ＋，或在上方输入画师/标签名添加关注"
+          illustration="empty-follows"
         />
       );
     }
@@ -392,6 +396,7 @@ export function FollowsPanel({
           <EmptyState
             title="关注的作品还没拉取到"
             description="点上方「刷新」重试，或等待下次打开 app 自动刷新"
+            illustration="empty-follows"
           />
         );
       }

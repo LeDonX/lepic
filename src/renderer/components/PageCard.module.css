@@ -20,7 +20,7 @@
   display: none;
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
+:global(html[data-theme='light']) .root {
   border: 0;
   border-radius: 0;
   background: transparent;

@@ -54,14 +54,14 @@
   flex: 1;
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .shell {
+:global(html[data-theme='light']) .shell {
   padding: 0;
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .alert {
+:global(html[data-theme='light']) .alert {
   margin-inline: var(--space-4);
 }
 
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .body {
+:global(html[data-theme='light']) .body {
   gap: 0;
 }

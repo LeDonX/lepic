@@ -37,6 +37,63 @@ interface TrailRipple {
   endR: number;
 }
 
+interface DirtyRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function expandDirtyRect(rect: DirtyRect | null, left: number, top: number, right: number, bottom: number): DirtyRect {
+  if (rect === null) {
+    return { left, top, right, bottom };
+  }
+  if (left < rect.left) rect.left = left;
+  if (top < rect.top) rect.top = top;
+  if (right > rect.right) rect.right = right;
+  if (bottom > rect.bottom) rect.bottom = bottom;
+  return rect;
+}
+
+function computeEffectsBounds(
+  states: readonly ButtonSpringState[],
+  maxWidth: number,
+  maxHeight: number
+): DirtyRect | null {
+  let bounds: DirtyRect | null = null;
+  for (const state of states) {
+    for (const ripple of state.ripples) {
+      const progress = clamp(ripple.age / ripple.life, 0, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const radius = ripple.startR + (ripple.endR - ripple.startR) * eased + 4;
+      bounds = expandDirtyRect(
+        bounds,
+        ripple.x - radius,
+        ripple.y - radius,
+        ripple.x + radius,
+        ripple.y + radius
+      );
+    }
+    if (state.trail.length >= 2) {
+      const pad = 26;
+      for (const point of state.trail) {
+        bounds = expandDirtyRect(bounds, point.x - pad, point.y - pad, point.x + pad, point.y + pad);
+      }
+    }
+    for (const mote of state.motes) {
+      const pad = mote.size * 2.5 + 3;
+      bounds = expandDirtyRect(bounds, mote.x - pad, mote.y - pad, mote.x + pad, mote.y + pad);
+    }
+  }
+  if (bounds === null) return null;
+  const left = Math.max(0, Math.floor(bounds.left));
+  const top = Math.max(0, Math.floor(bounds.top));
+  const right = Math.min(maxWidth, Math.ceil(bounds.right));
+  const bottom = Math.min(maxHeight, Math.ceil(bounds.bottom));
+  if (right <= left || bottom <= top) return null;
+  return { left, top, right, bottom };
+}
+
 interface TrailPalette {
   haloTail: string;
   haloMid: string;
@@ -632,6 +689,7 @@ export function createNavMotionController(): NavMotionController {
   let trailCssWidth = 0;
   let trailCssHeight = 0;
   let trailDpr = 1;
+  let lastDirtyRect: DirtyRect | null = null;
   let rafId: number | null = null;
   let lastTimestamp = 0;
 
@@ -639,7 +697,8 @@ export function createNavMotionController(): NavMotionController {
     if (trailCanvas === null) return false;
     const width = trailCanvas.clientWidth;
     const height = trailCanvas.clientHeight;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // 软光缎带与星屑在 1x 分辨率下肉眼差异极小，但 2K/4K 屏像素填充量可降至 1/4
+    const dpr = 1;
     if (width <= 0 || height <= 0) return false;
     if (width !== trailCssWidth || height !== trailCssHeight || dpr !== trailDpr) {
       trailCssWidth = width;
@@ -647,6 +706,7 @@ export function createNavMotionController(): NavMotionController {
       trailDpr = dpr;
       trailCanvas.width = Math.round(width * dpr);
       trailCanvas.height = Math.round(height * dpr);
+      lastDirtyRect = null;
     }
     return true;
   };
@@ -655,20 +715,38 @@ export function createNavMotionController(): NavMotionController {
     if (trailCtx === null || trailCssWidth <= 0 || trailCssHeight <= 0) return;
     trailCtx.setTransform(1, 0, 0, 1, 0, 0);
     trailCtx.clearRect(0, 0, trailCanvas?.width ?? 0, trailCanvas?.height ?? 0);
+    lastDirtyRect = null;
   };
 
   const renderTrailFrame = (): void => {
     if (trailCanvas === null || trailCtx === null) return;
     if (!syncTrailCanvasSize()) return;
     trailCtx.setTransform(trailDpr, 0, 0, trailDpr, 0, 0);
-    trailCtx.clearRect(0, 0, trailCssWidth, trailCssHeight);
+
+    if (lastDirtyRect !== null) {
+      trailCtx.clearRect(
+        lastDirtyRect.left,
+        lastDirtyRect.top,
+        lastDirtyRect.right - lastDirtyRect.left,
+        lastDirtyRect.bottom - lastDirtyRect.top
+      );
+    }
 
     const anyActive = hasActiveEffects(states.previous) || hasActiveEffects(states.next);
-    if (!anyActive) return;
+    if (!anyActive) {
+      lastDirtyRect = null;
+      return;
+    }
 
+    const nextDirtyRect = computeEffectsBounds(
+      [states.previous, states.next],
+      trailCssWidth,
+      trailCssHeight
+    );
     const palette = readTrailPalette();
     renderButtonTrail(trailCtx, states.previous, palette);
     renderButtonTrail(trailCtx, states.next, palette);
+    lastDirtyRect = nextDirtyRect;
   };
 
   const stopLoop = (): void => {

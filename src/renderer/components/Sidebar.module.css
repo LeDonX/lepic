@@ -614,7 +614,6 @@
 /* ==================== 主题适配：晴空玻璃 (sky-glass) ==================== */
 
 :global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
-  --sidebar-divider-width: 1px;
   --ic-home: #ffd166;
   --ic-home-soft: rgba(255, 209, 102, 0.34);
   --ic-daily: #7dd3fc;
@@ -629,7 +628,6 @@
   --ic-settings: #c4b5fd;
   --ic-settings-soft: rgba(196, 181, 253, 0.16);
   --ic-settings-jewel: #7dd3fc;
-  border-right: var(--sidebar-divider-width) solid rgba(255, 255, 255, 0.2);
 }
 
 :global(html[data-theme='light'][data-visual-style='sky-glass']) .activeIndicator {

@@ -46,12 +46,7 @@ function sampleProfile(seed: number, progress: number, layerOffset: number): num
   return profile;
 }
 
-function buildBlobPath(
-  cx: number,
-  cy: number,
-  size: number,
-  profile: readonly number[]
-): string {
+function buildBlobPath(cx: number, cy: number, size: number, profile: readonly number[]): string {
   const points: Point[] = profile.map((scale, index) => {
     const angle = (index / profile.length) * Math.PI * 2;
     const distance = size * scale;
@@ -102,8 +97,9 @@ export function createInkTransition(
 
   const seed = (Math.sin(x * 0.031 + y * 0.047) + 1) * 0.5;
   const cornerDist = Math.hypot(Math.max(x, bounds.width - x), Math.max(y, bounds.height - y));
+  // Clamp droplet origin so large hero buttons still bloom organically instead of starting as a wide slab.
   const startSize = hasTarget
-    ? Math.max(18, Math.min(target.width, target.height) * 0.22)
+    ? Math.max(18, Math.min(34, Math.min(target.width, target.height) * 0.14))
     : 22;
 
   const finalDialogProfile = sampleProfile(seed, 1, 0);
@@ -111,11 +107,12 @@ export function createInkTransition(
   // Expand just far enough for the deepest bay to clear the farthest corner cleanly.
   const endDialogSize = (cornerDist / finalDialogMin) * 1.04;
 
-  const finalWashProfile = sampleProfile(seed, 1, 0.95);
+  const finalWashProfile = sampleProfile(seed, 1, 0.16);
   const finalWashMin = Math.min(...finalWashProfile);
-  const endWashSize = (cornerDist / finalWashMin) * 1.08;
+  const endWashSize = (cornerDist / finalWashMin) * 1.055;
 
-  const sizeAt = (fraction: number, end: number): number => startSize + (end - startSize) * fraction;
+  const sizeAt = (fraction: number, end: number): number =>
+    startSize + (end - startSize) * fraction;
 
   // Offsets match size fractions so there is no velocity kink between keyframe segments.
   const d0 = buildBlobPath(x, y, sizeAt(0, endDialogSize), sampleProfile(seed, 0, 0));
@@ -123,14 +120,15 @@ export function createInkTransition(
   const d2 = buildBlobPath(x, y, sizeAt(0.62, endDialogSize), sampleProfile(seed, 0.62, 0));
   const d3 = buildBlobPath(x, y, endDialogSize, finalDialogProfile);
 
-  const w0 = buildBlobPath(x, y, sizeAt(0.02, endWashSize) * 1.28, sampleProfile(seed, 0.05, 0.95));
-  const w1 = buildBlobPath(x, y, sizeAt(0.36, endWashSize) * 1.12, sampleProfile(seed, 0.34, 0.95));
-  const w2 = buildBlobPath(x, y, sizeAt(0.7, endWashSize) * 1.06, sampleProfile(seed, 0.66, 0.95));
-  const w3 = buildBlobPath(x, y, endWashSize * 1.04, finalWashProfile);
+  // Keep the translucent wet-ink fringe tight to the dialog contour to avoid a thick outer band.
+  const w0 = buildBlobPath(x, y, sizeAt(0, endWashSize) * 1.08, sampleProfile(seed, 0, 0.16));
+  const w1 = buildBlobPath(x, y, sizeAt(0.3, endWashSize) * 1.035, sampleProfile(seed, 0.3, 0.16));
+  const w2 = buildBlobPath(x, y, sizeAt(0.62, endWashSize) * 1.02, sampleProfile(seed, 0.62, 0.16));
+  const w3 = buildBlobPath(x, y, endWashSize * 1.01, finalWashProfile);
 
   return {
     dialogOpen: [
-      { clipPath: d0, opacity: 0.45 },
+      { clipPath: d0, opacity: 0.9 },
       { clipPath: d1, opacity: 1, offset: 0.3 },
       { clipPath: d2, opacity: 1, offset: 0.62 },
       { clipPath: d3, opacity: 1 }
@@ -142,15 +140,15 @@ export function createInkTransition(
       { clipPath: d0, opacity: 0 }
     ],
     washOpen: [
-      { clipPath: w0, opacity: 0.92 },
-      { clipPath: w1, opacity: 0.85, offset: 0.3 },
-      { clipPath: w2, opacity: 0.48, offset: 0.62 },
+      { clipPath: w0, opacity: 0.42 },
+      { clipPath: w1, opacity: 0.28, offset: 0.3 },
+      { clipPath: w2, opacity: 0.12, offset: 0.62 },
       { clipPath: w3, opacity: 0 }
     ],
     washClose: [
       { clipPath: w3, opacity: 0 },
-      { clipPath: w2, opacity: 0.42, offset: 0.38 },
-      { clipPath: w1, opacity: 0.76, offset: 0.7 },
+      { clipPath: w2, opacity: 0.12, offset: 0.38 },
+      { clipPath: w1, opacity: 0.24, offset: 0.7 },
       { clipPath: w0, opacity: 0 }
     ]
   };

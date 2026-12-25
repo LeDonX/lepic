@@ -1,0 +1,524 @@
+/* 标签视图页眉：直接贴合开放玻璃画布，单行紧凑左对齐；确保浅色背景上文字清晰易读 */
+.root {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.backButton.backButton {
+  flex: none;
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  gap: 5px;
+  padding-inline: 11px 14px;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  animation: headerBackIn 240ms cubic-bezier(0.22, 1.12, 0.36, 1) both;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform 200ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+
+.backButton.backButton:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+}
+
+.backButton.backButton:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.backIcon {
+  display: inline-grid;
+  place-items: center;
+  transition: transform 240ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+
+.backIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.backButton:hover:not(:disabled) .backIcon {
+  transform: translateX(-3px);
+}
+
+.identity {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  animation: headerTagIn 280ms cubic-bezier(0.22, 1.12, 0.36, 1) 40ms both;
+}
+
+.title {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 3px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.hash {
+  flex: none;
+  color: #1f5c87;
+  font-weight: 700;
+}
+
+.hash[data-type='artist'] {
+  color: #b45309;
+}
+
+.hash[data-type='character'] {
+  color: #15803d;
+}
+
+.hash[data-type='copyright'] {
+  color: #1f5c87;
+}
+
+.titleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typePill {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid rgba(37, 41, 54, 0.08);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.65);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.typePill[data-type='artist'] {
+  border-color: rgba(180, 83, 9, 0.22);
+  background-color: rgba(254, 243, 199, 0.82);
+  color: #92400e;
+}
+
+.typePill[data-type='character'] {
+  border-color: rgba(21, 128, 61, 0.22);
+  background-color: rgba(220, 252, 231, 0.82);
+  color: #166534;
+}
+
+.typePill[data-type='copyright'] {
+  border-color: rgba(31, 92, 135, 0.22);
+  background-color: rgba(219, 234, 254, 0.82);
+  color: #1e4e79;
+}
+
+.followWrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  animation: headerFollowIn 280ms cubic-bezier(0.26, 1.24, 0.44, 1) 80ms both;
+}
+
+.followRing {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--primary-text);
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  animation: followRingPulse 460ms cubic-bezier(0.18, 0.72, 0.25, 1) forwards;
+}
+
+.followRing[data-followed='true'] {
+  border-color: var(--focus-ring);
+}
+
+.followButton.followButton {
+  flex: none;
+  height: 26px;
+  min-height: 26px;
+  gap: 4px;
+  padding-inline: 10px;
+  border-color: rgba(37, 41, 54, 0.12);
+  background-color: rgba(255, 255, 255, 0.78);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform 220ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+
+.followButton.followButton:hover:not(:disabled) {
+  border-color: rgba(37, 41, 54, 0.2);
+  background-color: rgba(255, 255, 255, 0.94);
+  transform: translateY(-0.5px);
+}
+
+.followButton.followButton:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.followIcon {
+  display: inline-grid;
+  place-items: center;
+  animation: followPlusPop 260ms cubic-bezier(0.26, 1.32, 0.44, 1);
+  transition: transform 240ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+
+.followIcon[data-followed='true'] {
+  animation: followCheckPop 320ms cubic-bezier(0.26, 1.38, 0.44, 1);
+}
+
+.followIcon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.followButton:hover:not(:disabled) .followIcon:not([data-followed='true']) {
+  transform: rotate(90deg) scale(1.12);
+}
+
+.followButton:hover:not(:disabled) .followIcon[data-followed='true'] {
+  transform: scale(1.14);
+}
+
+.followButton.followButton[data-followed='true'] {
+  border-color: rgba(31, 92, 135, 0.28);
+  background-color: rgba(185, 221, 255, 0.56);
+  color: #16486c;
+  font-weight: 600;
+}
+
+.followButton.followButton[data-followed='true']:hover:not(:disabled) {
+  border-color: rgba(31, 92, 135, 0.36);
+  background-color: rgba(166, 210, 251, 0.78);
+}
+
+.notice,
+.noticeError {
+  min-width: 0;
+  max-width: 260px;
+  margin: 0;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: noticeIn 240ms cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+.notice {
+  border: 1px solid rgba(37, 41, 54, 0.1);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
+}
+
+.noticeError {
+  border: 1px solid rgba(185, 28, 28, 0.24);
+  background: rgba(254, 226, 226, 0.88);
+  color: #b91c1c;
+}
+
+/* ==================== 主题适配：晴空玻璃 (sky-glass) ==================== */
+/* 页面背景为浅色调，统一使用深色文字 (--text-primary) + 亮磨砂胶囊，避免浅底浅字 */
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .root {
+  --toolbar-control-ink: var(--text-primary);
+  --toolbar-control-text-shadow: none;
+  --toolbar-control-focus: var(--focus-ring);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .backButton.backButton {
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  background: rgba(248, 251, 255, 0.78);
+  box-shadow: 0 2px 8px rgba(38, 61, 92, 0.08);
+  color: var(--text-primary);
+  text-shadow: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass'])
+  .backButton.backButton:hover:not(:disabled) {
+  background: rgba(252, 253, 255, 0.94);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .title {
+  color: var(--text-primary);
+  text-shadow: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .followButton.followButton {
+  border: 1px solid rgba(38, 61, 92, 0.14);
+  background: rgba(248, 251, 255, 0.82);
+  box-shadow: 0 2px 6px rgba(38, 61, 92, 0.08);
+  color: var(--text-primary);
+  text-shadow: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass'])
+  .followButton.followButton:hover:not(:disabled) {
+  border-color: rgba(38, 61, 92, 0.24);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass'])
+  .followButton.followButton[data-followed='true'] {
+  border-color: rgba(53, 87, 128, 0.28);
+  background: rgba(210, 229, 252, 0.88);
+  color: #1f446b;
+  text-shadow: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass'])
+  .followButton.followButton[data-followed='true']:hover:not(:disabled) {
+  background: rgba(196, 220, 250, 0.96);
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .notice {
+  border-color: rgba(38, 61, 92, 0.12);
+  background: rgba(248, 251, 255, 0.84);
+  color: var(--text-secondary);
+  text-shadow: none;
+}
+
+:global(html[data-theme='light'][data-visual-style='sky-glass']) .noticeError {
+  border-color: rgba(185, 28, 28, 0.24);
+  background: rgba(254, 226, 226, 0.9);
+  color: #b91c1c;
+  text-shadow: none;
+}
+
+/* ==================== 主题适配：深色 (dark) ==================== */
+:global(html[data-theme='dark']) .hash,
+:global(html[data-theme='dark']) .hash[data-type='copyright'] {
+  color: var(--primary-text);
+}
+
+:global(html[data-theme='dark']) .hash[data-type='artist'] {
+  color: var(--warning);
+}
+
+:global(html[data-theme='dark']) .hash[data-type='character'] {
+  color: var(--success);
+}
+
+:global(html[data-theme='dark']) .typePill {
+  border-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+:global(html[data-theme='dark']) .typePill[data-type='artist'] {
+  border-color: rgba(217, 164, 65, 0.28);
+  background-color: rgba(217, 164, 65, 0.16);
+  color: #f3c873;
+}
+
+:global(html[data-theme='dark']) .typePill[data-type='character'] {
+  border-color: rgba(63, 169, 107, 0.28);
+  background-color: rgba(63, 169, 107, 0.16);
+  color: #79d29c;
+}
+
+:global(html[data-theme='dark']) .typePill[data-type='copyright'] {
+  border-color: rgba(124, 176, 255, 0.28);
+  background-color: rgba(76, 141, 255, 0.18);
+  color: #a6cbff;
+}
+
+:global(html[data-theme='dark']) .followButton.followButton {
+  border-color: var(--glass-border);
+  background-color: var(--glass-surface);
+  color: var(--text-primary);
+}
+
+:global(html[data-theme='dark']) .followButton.followButton:hover:not(:disabled) {
+  background-color: var(--glass-surface-strong);
+}
+
+:global(html[data-theme='dark']) .followButton.followButton[data-followed='true'] {
+  border-color: rgba(124, 176, 255, 0.36);
+  background-color: var(--primary-weak);
+  color: var(--primary-text);
+}
+
+:global(html[data-theme='dark'])
+  .followButton.followButton[data-followed='true']:hover:not(:disabled) {
+  background-color: rgba(76, 141, 255, 0.36);
+}
+
+:global(html[data-theme='dark']) .notice {
+  border-color: var(--glass-border);
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+}
+
+:global(html[data-theme='dark']) .noticeError {
+  border-color: rgba(255, 107, 107, 0.32);
+  background: rgba(255, 107, 107, 0.14);
+  color: var(--danger);
+}
+
+/* ==================== 微动效 ==================== */
+@keyframes headerBackIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes headerTagIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes headerFollowIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes followCheckPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.24) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes followPlusPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-90deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes followRingPulse {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.26, 1.48);
+  }
+}
+
+@keyframes noticeIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-4px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* 窄窗口下压缩留白，保持返回、标签名与关注按钮单行整齐 */
+@media (max-width: 900px) {
+  .root {
+    gap: var(--space-2);
+  }
+
+  .title {
+    font-size: var(--text-title);
+  }
+
+  .typePill {
+    display: none;
+  }
+
+  .notice,
+  .noticeError {
+    max-width: 150px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-motion='system']) .backButton.backButton,
+  :global(:root[data-motion='system']) .backIcon,
+  :global(:root[data-motion='system']) .identity,
+  :global(:root[data-motion='system']) .followWrap,
+  :global(:root[data-motion='system']) .followRing,
+  :global(:root[data-motion='system']) .followButton.followButton,
+  :global(:root[data-motion='system']) .followIcon,
+  :global(:root[data-motion='system']) .notice,
+  :global(:root[data-motion='system']) .noticeError {
+    transition: none;
+    animation: none;
+  }
+
+  :global(:root[data-motion='system']) .backButton.backButton:hover:not(:disabled),
+  :global(:root[data-motion='system']) .backButton:hover:not(:disabled) .backIcon,
+  :global(:root[data-motion='system']) .followButton.followButton:hover:not(:disabled),
+  :global(:root[data-motion='system']) .followButton:hover:not(:disabled) .followIcon,
+  :global(:root[data-motion='system']) .backButton.backButton:active:not(:disabled),
+  :global(:root[data-motion='system']) .followButton.followButton:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+:global(:root[data-motion='reduced']) .backButton.backButton,
+:global(:root[data-motion='reduced']) .backIcon,
+:global(:root[data-motion='reduced']) .identity,
+:global(:root[data-motion='reduced']) .followWrap,
+:global(:root[data-motion='reduced']) .followRing,
+:global(:root[data-motion='reduced']) .followButton.followButton,
+:global(:root[data-motion='reduced']) .followIcon,
+:global(:root[data-motion='reduced']) .notice,
+:global(:root[data-motion='reduced']) .noticeError {
+  transition: none;
+  animation: none;
+}
+
+:global(:root[data-motion='reduced']) .backButton.backButton:hover:not(:disabled),
+:global(:root[data-motion='reduced']) .backButton:hover:not(:disabled) .backIcon,
+:global(:root[data-motion='reduced']) .followButton.followButton:hover:not(:disabled),
+:global(:root[data-motion='reduced']) .followButton:hover:not(:disabled) .followIcon,
+:global(:root[data-motion='reduced']) .backButton.backButton:active:not(:disabled),
+:global(:root[data-motion='reduced']) .followButton.followButton:active:not(:disabled) {
+  transform: none;
+}

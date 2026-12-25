@@ -191,7 +191,7 @@ describe('详情页翻页按钮位置与磁吸追随', () => {
     });
   });
 
-  it('信息面板展开时右侧按钮居中在图片右缘与面板左缘之间，重叠时紧贴面板左侧', () => {
+  it('信息面板展开时右侧按钮保持在图片右缘与窗口右缘之间，不向左偏移', () => {
     const infoRect = { left: 960, top: 200, right: 1184, bottom: 740 };
     const narrowResult = computeNavTargets({
       viewport: baseViewport,
@@ -205,7 +205,7 @@ describe('详情页翻页按钮位置与磁吸追随', () => {
       canPrev: true,
       canNext: true
     });
-    expect(narrowResult.next).toEqual({ x: 840, y: 400, following: false });
+    expect(narrowResult.next).toEqual({ x: 960, y: 400, following: false });
 
     const wideResult = computeNavTargets({
       viewport: baseViewport,
@@ -220,7 +220,7 @@ describe('详情页翻页按钮位置与磁吸追随', () => {
       canNext: true
     });
     expect(wideResult.next).toEqual({
-      x: infoRect.left - NAV_SAFE_CENTER_OFFSET,
+      x: 1150,
       y: 400,
       following: false
     });
@@ -273,7 +273,7 @@ describe('详情页翻页按钮位置与磁吸追随', () => {
       canNext: true
     });
     expect(overImage.previous).toEqual({ x: 200, y: 400, following: false });
-    expect(overImage.next).toEqual({ x: 840, y: 400, following: false });
+    expect(overImage.next).toEqual({ x: 1000, y: 400, following: false });
 
     const overInfo = computeNavTargets({
       viewport: baseViewport,
@@ -287,7 +287,7 @@ describe('详情页翻页按钮位置与磁吸追随', () => {
       canPrev: true,
       canNext: true
     });
-    expect(overInfo.next).toEqual({ x: 840, y: 400, following: false });
+    expect(overInfo.next).toEqual({ x: 1000, y: 400, following: false });
 
     const overTopBar = computeNavTargets({
       viewport: baseViewport,

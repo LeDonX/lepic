@@ -75,7 +75,7 @@ function pointInRect(point: ViewerPoint, rect: ViewerRect, pad = 0): boolean {
 /**
  * 计算详情页左右翻页按钮的目标位置与磁吸追随状态：
  * - 静止/离开两侧空白区（进入图片、信息面板、操作坞、顶部栏或队列）时，
- *   停在图片边界与窗口边界（或右侧信息面板左边界）之间的水平垂直居中位置；
+ *   停在图片边界与窗口边界之间的水平垂直居中位置（不受信息面板展开影响）；
  * - 光标进入左右空白区且对应方向可翻页时，按钮主动追随到光标位置并带安全边距限位。
  */
 export function computeNavTargets(input: NavLayoutInput): NavTargetsResult {
@@ -112,13 +112,10 @@ export function computeNavTargets(input: NavLayoutInput): NavTargetsResult {
     maxSafeX
   );
 
-  // 右侧静止居中：图片右边界与右侧边界（信息面板左缘或窗口右缘）之间
-  const rightOuterBound =
-    infoRect !== null ? clampNumber(infoRect.left, 0, viewport.width) : viewport.width;
-  const rightGutterStart = clampNumber(imageRect.right, 0, rightOuterBound);
-  const maxRightRestX = rightOuterBound - NAV_SAFE_CENTER_OFFSET;
+  // 右侧静止居中：图片右边界与窗口右边界之间，保底不小于安全边距
+  const rightGutterStart = clampNumber(imageRect.right, 0, viewport.width);
   const rightRestX = clampNumber(
-    Math.min(maxRightRestX, (rightGutterStart + rightOuterBound) / 2),
+    Math.min(maxSafeX, (rightGutterStart + viewport.width) / 2),
     NAV_SAFE_CENTER_OFFSET,
     maxSafeX
   );
@@ -163,20 +160,10 @@ export function computeNavTargets(input: NavLayoutInput): NavTargetsResult {
     return { previous, next };
   }
 
-  // 右侧空白区追随（信息面板打开时避开面板区域，且面板上方空域不越过图片）
-  const hasRightGutter = rightOuterBound - Math.max(0, imageRect.right) >= minGutterWidth;
-  const aboveInfoClearance =
-    infoRect !== null && pointer.y < infoRect.top - (NAV_BUTTON_RADIUS + 4);
-  const inRightSpace =
-    pointer.x > imageRect.right &&
-    (infoRect === null || pointer.x < infoRect.left || (hasRightGutter && aboveInfoClearance));
-
-  if (canNext && hasRightGutter && inRightSpace) {
-    const sideMaxX =
-      infoRect !== null && !aboveInfoClearance
-        ? Math.max(followMinX, infoRect.left - 4 - NAV_BUTTON_RADIUS)
-        : followMaxX;
-    next.x = clampNumber(pointer.x, followMinX, Math.min(followMaxX, sideMaxX));
+  // 右侧空白区追随
+  const hasRightGutter = viewport.width - Math.max(0, imageRect.right) >= minGutterWidth;
+  if (canNext && hasRightGutter && pointer.x > imageRect.right) {
+    next.x = clampNumber(pointer.x, followMinX, followMaxX);
     next.y = clampedPointerY;
     next.following = true;
   }

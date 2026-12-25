@@ -7,7 +7,7 @@ import {
   type DownloadVariant,
   hasJpegVariant
 } from '@shared/downloads';
-import type { Post } from '@shared/models';
+import type { Post, TagType } from '@shared/models';
 import {
   computeNavTargets,
   fitContentSize,
@@ -39,6 +39,7 @@ import { DetailQueue } from './DetailQueue';
 import { FavoriteButton, type ToggleFavorite } from './FavoriteButton';
 import { ImageProgress } from './ImageProgress';
 import { ProgressBar } from './ProgressBar';
+import { ErrorIllustration } from './StateIllustration';
 import { Button, IconButton } from './ui/Button';
 import { Icon } from './ui/Icon';
 import { ZoomLayer } from './ZoomLayer';
@@ -57,7 +58,7 @@ export interface DetailOverlayProps {
   onToggleFavorite: ToggleFavorite;
   onIndexChange(index: number): void;
   onClose(): void;
-  onTagSearch(name: string): void;
+  onTagSearch(name: string, type?: TagType): void;
 }
 
 interface ImageLoadErrorProps {
@@ -100,6 +101,7 @@ function mergeRects(a: ViewerRect | null, b: ViewerRect | null): ViewerRect | nu
 function ImageLoadError({ title, message, onRetry }: ImageLoadErrorProps): ReactElement {
   return (
     <div className={styles.loadError} role="alert">
+      <ErrorIllustration kind="image-load" size="compact" />
       <p className={styles.loadErrorTitle}>{title}</p>
       {message !== undefined ? <p className={styles.loadErrorDetail}>{message}</p> : null}
       <Button size="sm" type="button" className={styles.retryButton} onClick={onRetry}>
@@ -176,6 +178,18 @@ export function DetailOverlay({
   const pointerInQueueRef = useRef(false);
   const queueHoverRef = useRef(false);
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerMoveRafRef = useRef<number | null>(null);
+  const navBoundsCacheRef = useRef<{
+    bodyRect: DOMRect;
+    viewport: { width: number; height: number };
+    imageRect: ViewerRect;
+    topBarRect: ViewerRect | null;
+    infoRect: ViewerRect | null;
+    dockRect: ViewerRect | null;
+    queueRect: ViewerRect | null;
+    windowControlsRect: ViewerRect | null;
+  } | null>(null);
+  const imageDraggingRef = useRef(false);
 
   const variantsOpen = post !== undefined && variantMenuPostId === post.id;
   const postCount = posts.length;
@@ -192,13 +206,18 @@ export function DetailOverlay({
     queueVisible
   });
 
-  const syncNavTargets = useCallback((snap = false): void => {
-    const controller = navMotionRef.current;
+  const measureNavBounds = useCallback((): void => {
     const body = bodyRef.current;
-    if (controller === null || body === null) return;
+    if (body === null) {
+      navBoundsCacheRef.current = null;
+      return;
+    }
 
     const bodyRect = body.getBoundingClientRect();
-    if (bodyRect.width <= 0 || bodyRect.height <= 0) return;
+    if (bodyRect.width <= 0 || bodyRect.height <= 0) {
+      navBoundsCacheRef.current = null;
+      return;
+    }
 
     const ctx = navContextRef.current;
     const viewport = { width: bodyRect.width, height: bodyRect.height };
@@ -233,20 +252,61 @@ export function DetailOverlay({
     const wcElement = document.querySelector<HTMLElement>('[data-window-controls="true"]');
     const windowControlsRect = toRelativeRect(wcElement?.getBoundingClientRect(), bodyRect);
 
-    const targets = computeNavTargets({
+    navBoundsCacheRef.current = {
+      bodyRect,
       viewport,
       imageRect,
-      infoRect,
       topBarRect,
+      infoRect,
       dockRect,
       queueRect,
-      windowControlsRect,
-      pointer: navPointerRef.current,
-      canPrev: ctx.canPrev,
-      canNext: ctx.canNext
-    });
+      windowControlsRect
+    };
+  }, []);
 
-    controller.setTargets(targets, { snap });
+  const syncNavTargets = useCallback(
+    (snap = false, remeasure = false): void => {
+      const controller = navMotionRef.current;
+      if (controller === null) return;
+
+      if (remeasure || navBoundsCacheRef.current === null) {
+        measureNavBounds();
+      }
+      const bounds = navBoundsCacheRef.current;
+      if (bounds === null) return;
+
+      const ctx = navContextRef.current;
+      const targets = computeNavTargets({
+        viewport: bounds.viewport,
+        imageRect: bounds.imageRect,
+        infoRect: bounds.infoRect,
+        topBarRect: bounds.topBarRect,
+        dockRect: bounds.dockRect,
+        queueRect: bounds.queueRect,
+        windowControlsRect: bounds.windowControlsRect,
+        pointer: navPointerRef.current,
+        canPrev: ctx.canPrev,
+        canNext: ctx.canNext
+      });
+
+      controller.setTargets(targets, { snap });
+    },
+    [measureNavBounds]
+  );
+
+  const handleDragStateChange = useCallback((dragging: boolean): void => {
+    imageDraggingRef.current = dragging;
+    const overlay = overlayRef.current;
+    if (dragging) {
+      if (overlay !== null) overlay.dataset['dragging'] = 'true';
+      navPointerRef.current = null;
+      if (pointerMoveRafRef.current !== null) {
+        window.cancelAnimationFrame(pointerMoveRafRef.current);
+        pointerMoveRafRef.current = null;
+      }
+    } else if (overlay !== null) {
+      delete overlay.dataset['dragging'];
+    }
   }, []);
 
   const clearIdleTimer = useCallback((): void => {
@@ -332,41 +392,62 @@ export function DetailOverlay({
       const last = lastPointerRef.current;
       if (last !== null && last.x === event.clientX && last.y === event.clientY) return;
       lastPointerRef.current = { x: event.clientX, y: event.clientY };
+
+      // 图片拖动期间跳过浮层几何测量与尾迹更新，避免每帧触发主线程重排
+      if (imageDraggingRef.current || event.buttons !== 0 || closingRef.current) {
+        return;
+      }
+
       wakeChrome();
 
-      const bodyRect = bodyRef.current?.getBoundingClientRect();
-      if (bodyRect !== undefined) {
-        navPointerRef.current =
-          event.buttons !== 0 || closingRef.current
-            ? null
-            : { x: event.clientX - bodyRect.left, y: event.clientY - bodyRect.top };
-        syncNavTargets(false);
+      if (navBoundsCacheRef.current === null) {
+        measureNavBounds();
       }
+      const cached = navBoundsCacheRef.current;
+      if (cached !== null) {
+        navPointerRef.current = {
+          x: event.clientX - cached.bodyRect.left,
+          y: event.clientY - cached.bodyRect.top
+        };
+        if (pointerMoveRafRef.current === null) {
+          pointerMoveRafRef.current = window.requestAnimationFrame(() => {
+            pointerMoveRafRef.current = null;
+            if (!imageDraggingRef.current && !closingRef.current) {
+              syncNavTargets(false, false);
+            }
+          });
+        }
 
-      const overlayRect = event.currentTarget.getBoundingClientRect();
-      const fromBottom = overlayRect.bottom - event.clientY;
-      const dockRect = dockToolbarRef.current?.getBoundingClientRect();
-      const nearDock =
-        dockRect !== undefined &&
-        event.clientX >= dockRect.left - 12 &&
-        event.clientX <= dockRect.right + 12 &&
-        event.clientY >= dockRect.top - 12 &&
-        event.clientY <= dockRect.bottom + 12;
-      const threshold = queueHoverRef.current ? BOTTOM_QUEUE_KEEP_PX : BOTTOM_QUEUE_TRIGGER_PX;
+        const fromBottom = cached.bodyRect.bottom - event.clientY;
+        const dockRect = cached.dockRect;
+        const localX = event.clientX - cached.bodyRect.left;
+        const localY = event.clientY - cached.bodyRect.top;
+        const nearDock =
+          dockRect !== null &&
+          localX >= dockRect.left - 12 &&
+          localX <= dockRect.right + 12 &&
+          localY >= dockRect.top - 12 &&
+          localY <= dockRect.bottom + 12;
+        const threshold = queueHoverRef.current ? BOTTOM_QUEUE_KEEP_PX : BOTTOM_QUEUE_TRIGGER_PX;
 
-      if (pointerInQueueRef.current || (!nearDock && fromBottom <= threshold)) {
-        showQueueHover();
-      } else if (queueHoverRef.current) {
-        scheduleQueueHide();
+        if (pointerInQueueRef.current || (!nearDock && fromBottom <= threshold)) {
+          showQueueHover();
+        } else if (queueHoverRef.current) {
+          scheduleQueueHide();
+        }
       }
     },
-    [scheduleQueueHide, showQueueHover, syncNavTargets, wakeChrome]
+    [measureNavBounds, scheduleQueueHide, showQueueHover, syncNavTargets, wakeChrome]
   );
 
   const handleOverlayPointerLeave = useCallback((): void => {
     navPointerRef.current = null;
     pointerInChromeRef.current = false;
-    syncNavTargets(false);
+    if (pointerMoveRafRef.current !== null) {
+      window.cancelAnimationFrame(pointerMoveRafRef.current);
+      pointerMoveRafRef.current = null;
+    }
+    syncNavTargets(false, false);
     if (!pointerInQueueRef.current && queueHoverRef.current) {
       scheduleQueueHide();
     }
@@ -396,19 +477,22 @@ export function DetailOverlay({
       setTransitioning(true);
       const animation = dialog.animate(transition.dialogOpen, {
         duration: INK_OPEN_DURATION_MS,
-        easing: INK_OPEN_EASING
+        easing: INK_OPEN_EASING,
+        fill: 'backwards'
       });
       animationRef.current = animation;
       if (wash !== null) {
         washAnimationRef.current = wash.animate(transition.washOpen, {
           duration: INK_OPEN_DURATION_MS,
-          easing: INK_OPEN_EASING
+          easing: INK_OPEN_EASING,
+          fill: 'backwards'
         });
       }
       if (backdrop !== null) {
         backdropAnimationRef.current = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
           duration: INK_OPEN_DURATION_MS,
-          easing: INK_OPEN_EASING
+          easing: INK_OPEN_EASING,
+          fill: 'backwards'
         });
       }
       const handleOpenDone = (): void => {
@@ -669,14 +753,14 @@ export function DetailOverlay({
       surface: nextSurfaceRef.current,
       icon: nextIconRef.current
     });
-    syncNavTargets(true);
+    syncNavTargets(true, true);
 
     const body = bodyRef.current;
     const observer =
       typeof ResizeObserver !== 'undefined' && body !== null
         ? new ResizeObserver(() => {
             controller.resizeTrail();
-            syncNavTargets(false);
+            syncNavTargets(false, true);
           })
         : null;
     if (observer !== null && body !== null) {
@@ -684,15 +768,20 @@ export function DetailOverlay({
     }
     const handleResize = (): void => {
       controller.resizeTrail();
-      syncNavTargets(false);
+      syncNavTargets(false, true);
     };
     window.addEventListener('resize', handleResize);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      if (pointerMoveRafRef.current !== null) {
+        window.cancelAnimationFrame(pointerMoveRafRef.current);
+        pointerMoveRafRef.current = null;
+      }
       observer?.disconnect();
       controller.destroy();
       navMotionRef.current = null;
+      navBoundsCacheRef.current = null;
     };
   }, [syncNavTargets]);
 
@@ -717,7 +806,7 @@ export function DetailOverlay({
       surface: nextSurfaceRef.current,
       icon: nextIconRef.current
     });
-    syncNavTargets(false);
+    syncNavTargets(false, true);
   }, [
     currentPostId,
     post?.width,
@@ -992,9 +1081,10 @@ export function DetailOverlay({
             imageRectGetterRef={imageRectGetterRef}
             onImageLoad={() => {
               sample.markReady();
-              syncNavTargets(false);
+              syncNavTargets(false, true);
             }}
             onImageError={sample.markError}
+            onDragStateChange={handleDragStateChange}
           >
             {showLoader ? (
               <div className={styles.loadOverlay}>

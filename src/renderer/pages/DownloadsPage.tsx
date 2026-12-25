@@ -1,6 +1,7 @@
 import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
+import { LoadingState } from '@renderer/components/LoadingState';
 import { TaskList } from '@renderer/components/TaskList';
 import { Button } from '@renderer/components/ui/Button';
 import {
@@ -222,13 +223,18 @@ export function DownloadsPage(): ReactElement {
       ) : null}
 
       {loading ? (
-        <p className={styles.hint}>正在读取下载任务…</p>
+        <LoadingState
+          illustration="loading-downloads"
+          title="正在读取下载任务"
+          description="正在同步队列进度与本地文件状态"
+        />
       ) : orderedTasks.length === 0 ? (
         // 读取失败时上方已渲染 ErrorState，避免同时出现"暂无任务"的空态（DR-052）
         error === null ? (
           <EmptyState
             title="暂无下载任务"
             description="在图片详情中按 D 或点击“下载”，任务会出现在这里，可暂停、恢复或取消。"
+            illustration="empty-downloads"
           />
         ) : null
       ) : (

@@ -1,42 +1,37 @@
 import type { ReactElement, ReactNode } from 'react';
 
+import {
+  EmptyIllustration,
+  type EmptyIllustrationKind,
+  resolveEmptyTone
+} from './StateIllustration';
+
 export interface EmptyStateProps {
   title: string;
   description: string;
+  illustration?: EmptyIllustrationKind;
   children?: ReactNode;
 }
 
 /** 02 §2.5 / §11：空态给出原因与下一步动作；插图使用内联 SVG，不引用外链图片（DR-100） */
-export function EmptyState({ title, description, children }: EmptyStateProps): ReactElement {
+export function EmptyState({
+  title,
+  description,
+  illustration = 'empty-results',
+  children
+}: EmptyStateProps): ReactElement {
+  const tone = resolveEmptyTone(illustration);
   return (
-    <div className="state-view">
-      <span className="state-view__illustration" aria-hidden="true">
-        <svg viewBox="0 0 96 72" role="presentation" focusable="false">
-          <rect
-            x="6"
-            y="10"
-            width="84"
-            height="52"
-            rx="12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-          <circle cx="32" cy="30" r="7" fill="currentColor" opacity="0.28" />
-          <path
-            d="M16 54l18-16 12 10 12-14 18 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.55"
-          />
-        </svg>
-      </span>
-      <p className="state-view__title">{title}</p>
-      <p className="state-view__description">{description}</p>
-      {children}
+    <div className="state-view state-view--empty" data-tone={tone}>
+      <div className="state-view__visual">
+        <EmptyIllustration kind={illustration} />
+      </div>
+      <div className="state-view__copy">
+        <span className="state-view__accent-bar" aria-hidden="true" />
+        <p className="state-view__title">{title}</p>
+        <p className="state-view__description">{description}</p>
+        {children !== undefined ? <div className="state-view__actions">{children}</div> : null}
+      </div>
     </div>
   );
 }

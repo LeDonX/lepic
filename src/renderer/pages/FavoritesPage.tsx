@@ -2,6 +2,7 @@ import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { FollowsPanel } from '@renderer/components/FollowsPanel';
+import { LoadingState } from '@renderer/components/LoadingState';
 import { PostGrid } from '@renderer/components/PostGrid';
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl';
 import { Select } from '@renderer/components/ui/Select';
@@ -316,12 +317,15 @@ export function FavoritesPage(): ReactElement {
             <EmptyState
               title="关注动态仅支持 booru 站点"
               description="切回 yande.re 或 konachan.com 查看关注更新"
+              illustration="empty-follows"
             />
           )
         ) : loading && posts.length === 0 ? (
-          <div className="state-view" role="status">
-            <p className="state-view__title">正在读取收藏…</p>
-          </div>
+          <LoadingState
+            illustration="loading-favorites"
+            title="正在读取收藏"
+            description="稍等片刻，马上呈现你的收藏画廊"
+          />
         ) : error !== null ? (
           <ErrorState
             error={error}
@@ -351,6 +355,7 @@ export function FavoritesPage(): ReactElement {
             description={
               filter.trim() !== '' ? '试试减少标签或清空筛选' : '在搜索页或查看器点击 ☆ 即可收藏'
             }
+            illustration={filter.trim() !== '' ? 'empty-results' : 'empty-favorites'}
           />
         )}
       </section>
