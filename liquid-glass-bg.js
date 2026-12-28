@@ -1,1 +1,0 @@
-window.LG_BG = "data:image/jpeg;base64,";

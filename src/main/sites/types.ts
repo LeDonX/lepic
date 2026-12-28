@@ -13,7 +13,7 @@ export interface SiteAdapter {
   readonly baseUrl: string;
   search(query: ParsedQuery, cursor?: SearchCursor): Promise<PostPage>;
   /** DR-041 / DR-096：榜单；无榜单能力的站点不实现 */
-  rankings?(period: RankingPeriod, cursor?: SearchCursor): Promise<PostPage>;
+  rankings?(period: RankingPeriod, cursor?: SearchCursor, deferTagTypes?: boolean): Promise<PostPage>;
   /** 02 §3 / 06 §4：标签联想；无联想能力的站点不实现 */
   suggestTags?(prefix: string, limit?: number): Promise<TagSuggestion[]>;
   /** 07 DR-076 / T-52：每日壁纸；无每日能力的站点不实现 */

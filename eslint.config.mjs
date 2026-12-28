@@ -56,12 +56,6 @@ export default tseslint.config(
     }
   },
   {
-    files: ['liquid-glass-bg.js'],
-    languageOptions: {
-      globals: { window: 'readonly' }
-    }
-  },
-  {
     files: ['tests/**/*.ts'],
     languageOptions: {
       globals: globals.node

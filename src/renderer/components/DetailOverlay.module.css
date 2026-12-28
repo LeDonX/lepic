@@ -22,20 +22,9 @@
   pointer-events: none;
 }
 
-/* 先锋墨晕层：位于 backdrop 与 dialog 之间，仅作半透明不规则湿边提示，无子元素无 backdrop-filter */
-.inkWash {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  background: var(--detail-ink-wash);
-  opacity: 0;
-  pointer-events: none;
-}
-
 .dialog {
   position: relative;
-  z-index: 2;
+  z-index: 1;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -45,20 +34,6 @@
   background: var(--detail-ink-tint);
   outline: none;
   color: var(--text-primary);
-}
-
-/* 开合过渡期间隐藏浮层控件并暂停其 backdrop-filter，避免与 clip-path 裁切叠加导致闪烁或末帧跳变。
-   不对 .inkWash / .dialog 设 will-change: clip-path，避免 Windows Acrylic 窗口下 GPU 蒙版瓦片闪烁。 */
-.overlay[data-transitioning='true'] .topBar,
-.overlay[data-transitioning='true'] .dock,
-.overlay[data-transitioning='true'] .dockNotice,
-.overlay[data-transitioning='true'] .infoPanel,
-.overlay[data-transitioning='true'] .downloadVariantMenu,
-.overlay[data-transitioning='true'] .queue,
-.overlay[data-transitioning='true'] .navButton {
-  opacity: 0;
-  pointer-events: none;
-  backdrop-filter: none;
 }
 
 .overlay[data-dragging='true'] .topBar,
@@ -103,7 +78,7 @@
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   opacity: 1;
-  transition: opacity 150ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 
 .topBar .backButton {
@@ -187,8 +162,10 @@
   place-items: center;
   color: var(--nav-ink);
   cursor: pointer;
+  opacity: 1;
   transform: translate3d(32px, 50vh, 0) translate(-50%, -50%);
   will-change: transform;
+  transition: opacity 200ms ease-out;
 }
 
 :global(html[data-theme='light'][data-visual-style='sky-glass']) .navButton {
@@ -471,7 +448,7 @@
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(155%);
   opacity: 1;
-  transition: opacity 150ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 
 .dockStatus {
@@ -502,7 +479,7 @@
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   opacity: 1;
-  transition: opacity 150ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 
 .dock .dockIconButton {

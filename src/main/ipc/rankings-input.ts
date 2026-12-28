@@ -28,6 +28,7 @@ const rankingPeriodSchema = z.discriminatedUnion('kind', [
 const rankingsInputSchema = z.object({
   site: z.enum(ALL_SITE_IDS),
   period: rankingPeriodSchema,
+  deferTagTypes: z.boolean().optional(),
   page: z.number().int().min(1).optional()
 });
 

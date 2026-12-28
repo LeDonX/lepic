@@ -173,6 +173,10 @@ export function buildTags(query: ParsedQuery, cursor?: SearchCursor): string {
 /** 07 DR-144：请求新版响应以附带本页 tag 类型表 */
 const TAG_TYPES_QUERY = 'api_version=2&include_tags=1';
 
+// 只缓存成功返回的首页列表，网络连接、验证和超时均沿用站点默认行为。
+const RANKING_CACHE_MS = 5 * 60_000;
+const RANKING_CACHE_LIMIT = 12;
+
 export function buildSearchPath(
   query: ParsedQuery,
   cursor: SearchCursor | undefined,
@@ -203,7 +207,7 @@ export interface MoebooruAdapter {
   readonly baseUrl: string;
   search(query: ParsedQuery, cursor?: SearchCursor): Promise<PostPage>;
   /** DR-041 / DR-096：热门固定单页；期榜按日期或区间请求 */
-  rankings(period: RankingPeriod, cursor?: SearchCursor): Promise<PostPage>;
+  rankings(period: RankingPeriod, cursor?: SearchCursor, deferTagTypes?: boolean): Promise<PostPage>;
   suggestTags(prefix: string, limit?: number): Promise<TagSuggestion[]>;
 }
 
@@ -251,6 +255,43 @@ export function createMoebooruAdapter(options: MoebooruAdapterOptions): Moebooru
     return { posts, page, lastId: posts[posts.length - 1]?.id ?? null };
   };
 
+  const loadRanking = async (
+    path: string,
+    page: number,
+    popular: boolean,
+    onPreview?: (page: PostPage) => void
+  ): Promise<PostPage> => {
+    const result = await client.request(
+      popular ? path : `${path}&${TAG_TYPES_QUERY}`
+    );
+    if (!result.ok) throw new AppErrorException(result.error);
+
+    const parsed = parseBody(result.data.body);
+    if (popular && !parsed.version2) {
+      const ids = parsed.posts.filter((item) => item.status === 'active').map((item) => item.id);
+      if (ids.length > 0 && tagTypesSupported !== false) {
+        onPreview?.(toPage(parsed.posts, parsed.tagTypes, page));
+      }
+      const tagTypes = await loadTagTypesByIds(ids);
+      return toPage(parsed.posts, tagTypes, page);
+    }
+
+    tagTypesSupported = parsed.version2;
+    return toPage(parsed.posts, parsed.tagTypes, page);
+  };
+
+  // 只复用过滤前的首页数据。IPC 每次仍按当前设置重新过滤分级和黑名单。
+  const cache = new Map<string, { expires: number; data: PostPage }>();
+  const remember = (path: string, data: PostPage): void => {
+    cache.delete(path);
+    if (cache.size >= RANKING_CACHE_LIMIT) {
+      const oldest = cache.keys().next();
+      if (!oldest.done) cache.delete(oldest.value);
+    }
+    cache.set(path, { data, expires: Date.now() + RANKING_CACHE_MS });
+  };
+  const pending = new Map<string, { task: Promise<PostPage>; preview: Promise<PostPage> }>();
+
   return {
     id: site,
     baseUrl,
@@ -263,25 +304,39 @@ export function createMoebooruAdapter(options: MoebooruAdapterOptions): Moebooru
       tagTypesSupported = parsed.version2;
       return toPage(parsed.posts, parsed.tagTypes, page);
     },
-    async rankings(period, cursor) {
+    async rankings(period, cursor, deferTagTypes = false) {
       // DR-041：热门忽略 page，只取第 1 页；期榜按 page 请求
       const requestedPage = cursor !== undefined && 'page' in cursor ? cursor.page : 1;
       const page = rankingSupportsPaging(period.kind) ? requestedPage : 1;
       const path = buildRankingPath(period, page, limit);
-      const result = await client.request(
-        period.kind === 'popular' ? path : `${path}&${TAG_TYPES_QUERY}`
-      );
-      if (!result.ok) throw new AppErrorException(result.error);
+      const popular = period.kind === 'popular';
+      if (site !== 'konachan') return loadRanking(path, page, popular);
 
-      const parsed = parseBody(result.data.body);
-      if (period.kind === 'popular') {
-        const ids = parsed.posts.filter((item) => item.status === 'active').map((item) => item.id);
-        const tagTypes = await loadTagTypesByIds(ids);
-        return toPage(parsed.posts, tagTypes, page);
-      }
+      // 返回同一日期时复用在途请求，不影响站点的共享连接。
+      const active = pending.get(path);
+      if (active) return deferTagTypes ? active.preview : active.task;
+      const hit = cache.get(path);
+      if (hit && hit.expires > Date.now()) return hit.data;
+      cache.delete(path);
 
-      tagTypesSupported = parsed.version2;
-      return toPage(parsed.posts, parsed.tagTypes, page);
+      // 首屏与标签共用一次榜单请求，标签未到也能先展示图片。
+      let publish: ((page: PostPage) => void) | undefined;
+      const early = new Promise<PostPage>((resolve) => {
+        if (popular) publish = (data) => resolve({ ...data, tagTypesPending: true });
+      });
+      const task = loadRanking(path, page, popular, publish)
+        .then((data) => {
+          if (page === 1) remember(path, data);
+          return data;
+        })
+        .finally(() => {
+          pending.delete(path);
+        });
+      const preview = popular ? Promise.race([early, task]) : task;
+      // 仅等待完整结果时，也要消费预览分支的异常。
+      void preview.catch(() => undefined);
+      pending.set(path, { task, preview });
+      return deferTagTypes ? preview : task;
     },
     async suggestTags(prefix, limit = MOEBOORU_TAG_LIMIT) {
       const result = await client.request(buildTagSuggestPath(prefix, limit));

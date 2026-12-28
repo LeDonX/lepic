@@ -29,9 +29,9 @@
   transition: filter 420ms cubic-bezier(0.3, 0.08, 0.22, 1);
 }
 
-/* 仅在详情开合期间提升合成层，减少逐帧重光栅化，静止时释放显存 */
-:global(html[data-detail-transitioning='true']) .alert,
-:global(html[data-detail-transitioning='true']) .body {
+/* 详情打开期间保持同一合成层，避免展开结束瞬间移除 will-change 触发模糊层重建闪烁 */
+:global(html[data-detail-open='true']) .alert,
+:global(html[data-detail-open='true']) .body {
   will-change: filter;
 }
 

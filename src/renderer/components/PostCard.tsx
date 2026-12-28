@@ -9,6 +9,7 @@ import { Icon } from './ui/Icon';
 
 export interface PostCardProps {
   post: Post;
+  priority?: boolean;
   /** 02 §6.2：已看只降低缩略图透明度与饱和度，不改卡片尺寸 */
   viewed: boolean;
   /** 02 §6.2 / T-21：★ 角标数据源，与已看状态独立 */
@@ -34,6 +35,7 @@ export interface PostCardProps {
  */
 export function PostCard({
   post,
+  priority = false,
   viewed,
   favorited = false,
   unread = false,
@@ -97,11 +99,12 @@ export function PostCard({
       >
         <div className="post-card__image" data-loaded={imageLoaded ? 'true' : undefined}>
           <img
-            src={post.previewUrl}
             alt={`${firstTag} #${post.id}`}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            {...(priority ? { fetchpriority: 'high' } : {})}
             decoding="async"
             referrerPolicy="no-referrer"
+            src={post.previewUrl}
             onLoad={() => setImageLoaded(true)}
             onError={() => setImageLoaded(true)}
           />

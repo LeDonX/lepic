@@ -23,14 +23,11 @@ import type { Post, PostPage, TagType } from '@shared/models';
 import { mergePosts } from '@shared/posts';
 import { hasProviderKey, type ProvidersConfig } from '@shared/providers';
 import {
-  compareRankingPeriods,
   defaultRankingPeriod,
   formatRankingPeriodLabel,
-  RANKING_KINDS,
   RANKING_LABELS,
   type RankingKind,
   type RankingPeriod,
-  rankingPeriodKey,
   rankingSupportsPaging,
   sameRankingPeriod
 } from '@shared/rankings';
@@ -452,6 +449,7 @@ export function SearchPage(): ReactElement {
           ? await window.booru.listRankings({
               site: targetSite,
               period: periodRef.current,
+              deferTagTypes: targetSite === 'konachan' && periodRef.current.kind === 'popular',
               page
             })
           : await window.booru.searchPosts({
@@ -463,7 +461,9 @@ export function SearchPage(): ReactElement {
                   : queryWithResolution(searchQuery, targetSite, HIDDEN_MIN_RESOLUTION),
               page
             });
-      if (!result.ok || result.data.posts.length === 0) return { result, viewedIds: [] };
+      if (requestSeq.current !== seq || !result.ok || result.data.posts.length === 0) {
+        return { result, viewedIds: [] };
+      }
 
       try {
         const views = await window.booru.listViews({
@@ -528,12 +528,12 @@ export function SearchPage(): ReactElement {
       }
 
       const favorites = await favoritesPromise;
-      if (requestSeq.current === seq) {
-        if (favorites === null) setFavoriteError('收藏状态读取失败');
-        else if (favorites.ok) {
-          updateFavorites(() => new Set(favorites.data.posts.map((post) => post.id)));
-        } else setFavoriteError(favorites.error.message);
-      }
+      // 等待收藏期间也可能切站或切期，不能再写回旧列表。
+      if (requestSeq.current !== seq) return;
+      if (favorites === null) setFavoriteError('收藏状态读取失败');
+      else if (favorites.ok) {
+        updateFavorites(() => new Set(favorites.data.posts.map((post) => post.id)));
+      } else setFavoriteError(favorites.error.message);
 
       const pagePosts = payload.result.data.posts;
       updateViewed((previous) => withViewedIds(previous, payload.viewedIds));
@@ -542,6 +542,22 @@ export function SearchPage(): ReactElement {
       setLoadedPage(1);
       setHasMore(homePagingAllowed(targetSite, mode) && pagePosts.length > 0);
       setBlacklistFiltered(payload.result.data.blacklistFiltered ?? 0);
+      if (payload.result.data.tagTypesPending && pagePosts.length > 0) {
+        // 只补齐当前列表的标签，避免切期后回写或将过滤掉的条目重新插入。
+        void window.booru
+          .listRankings({ site: targetSite, period: { kind: 'popular' }, page: 1 })
+          .then((full) => {
+            if (requestSeq.current !== seq || !full.ok || postsRef.current !== pagePosts) return;
+            const tags = new Map(full.data.posts.map((post) => [post.id, post.tags]));
+            const enriched = pagePosts.map((post) => ({
+              ...post,
+              tags: tags.get(post.id) ?? post.tags
+            }));
+            postsRef.current = enriched;
+            setPosts(enriched);
+          })
+          .catch(() => undefined);
+      }
       // DR-085：首页（24 小时热门）不写入搜索历史
       if (mode === 'search' && searchQuery.trim() !== '') recordHistory(searchQuery);
     },
@@ -1029,7 +1045,7 @@ export function SearchPage(): ReactElement {
             }
             hint={
               site === 'konachan'
-                ? '正在通过 Cloudflare 验证，首次访问可能需要 10~25 秒，请稍候。'
+                ? '首次访问可能需要 Cloudflare 验证，加载时间取决于网络状况。'
                 : undefined
             }
           />

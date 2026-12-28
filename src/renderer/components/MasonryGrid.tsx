@@ -171,9 +171,11 @@ export function MasonryGrid({
   const visibleSlots = useMemo(() => {
     if (layout.slots.length === 0 || viewport.height <= 0) return [];
     const from = scrollTop - OVERSCAN_PX;
-    const to = scrollTop + viewport.height + OVERSCAN_PX;
+    // Konachan 首屏时只多取一小段，避免屏外几排缩略图和可见图片同时争抢带宽。
+    const overscan = posts[0]?.site === 'konachan' && scrollTop === 0 ? 120 : OVERSCAN_PX;
+    const to = scrollTop + viewport.height + overscan;
     return layout.slots.filter((slot) => slot.top + slot.height >= from && slot.top <= to);
-  }, [layout, scrollTop, viewport.height]);
+  }, [layout, posts, scrollTop, viewport.height]);
 
   return (
     <div className="masonry-grid" ref={scrollRef} onScroll={handleScroll}>
@@ -192,6 +194,7 @@ export function MasonryGrid({
             <div key={postKey(post)} className="masonry-grid__item" style={style}>
               <PostCard
                 post={post}
+                priority={post.site === 'konachan' && slot.top === 0}
                 fill
                 viewed={viewedIds.has(post.id)}
                 favorited={favoritedIds.has(post.id)}

@@ -1,9 +1,8 @@
-import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { FavoriteButton } from '@renderer/components/FavoriteButton';
 import { LoadingState } from '@renderer/components/LoadingState';
-import { Button, IconButton } from '@renderer/components/ui/Button';
+import { Button } from '@renderer/components/ui/Button';
 import { Icon } from '@renderer/components/ui/Icon';
 import { downloadProgressRatio, type DownloadStatus, downloadStatusLabel } from '@shared/downloads';
 import type { AppError } from '@shared/errors';
@@ -25,6 +24,7 @@ export { formatDailyDate };
 /** DR-076：Bing 是当前唯一具备 daily 能力的站点 */
 const DAILY_SITE = 'bing' as const;
 const SKELETON_COUNT = 8;
+const FULLSCREEN_IDLE_DELAY_MS = 2000;
 
 interface DailyDownloadState {
   taskId: string;
@@ -53,7 +53,7 @@ function formatCounter(index: number, total: number): string {
 
 /**
  * 02 §4 / T-52：每日壁纸画廊页，固定展示 Bing 最近 8 天壁纸（日期倒序）。
- * 采用「环境光晕 + 巨幕主舞台 + 底部 8 日胶片条」布局，支持页内切图、收藏、单张/批量下载与统一查看器。
+ * 自成一体的画廊体验：环境光晕 + 巨幕主舞台 + 底部 8 日胶片条，点击主图或按钮直接全屏纯享。
  */
 export function DailyPage({ active }: DailyPageProps): ReactElement {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -65,15 +65,15 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
   const [downloadStates, setDownloadStates] = useState<ReadonlyMap<number, DailyDownloadState>>(
     () => new Map()
   );
-  const [batchDownloading, setBatchDownloading] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fsIdle, setFsIdle] = useState(false);
   const [loadedHeroIds, setLoadedHeroIds] = useState<ReadonlySet<number>>(() => new Set());
-  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const [viewerSource, setViewerSource] = useState<HTMLButtonElement>();
 
   const loadedRef = useRef(false);
   const requestSeq = useRef(0);
   const noticeTimerRef = useRef<number | null>(null);
-  const heroOpenRef = useRef<HTMLButtonElement | null>(null);
+  const fsIdleTimerRef = useRef<number | null>(null);
+  const heroStageRef = useRef<HTMLElement | null>(null);
 
   const showNotice = useCallback((next: DailyNotice, autoClearMs = 3400): void => {
     if (noticeTimerRef.current !== null) {
@@ -210,6 +210,69 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
     [showNotice]
   );
 
+  const clearFsIdleTimer = useCallback((): void => {
+    if (fsIdleTimerRef.current !== null) {
+      window.clearTimeout(fsIdleTimerRef.current);
+      fsIdleTimerRef.current = null;
+    }
+  }, []);
+
+  const wakeFsChrome = useCallback((): void => {
+    clearFsIdleTimer();
+    setFsIdle(false);
+    if (!isFullscreen) return;
+    fsIdleTimerRef.current = window.setTimeout(() => {
+      fsIdleTimerRef.current = null;
+      setFsIdle(true);
+    }, FULLSCREEN_IDLE_DELAY_MS);
+  }, [clearFsIdleTimer, isFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      clearFsIdleTimer();
+      return;
+    }
+    fsIdleTimerRef.current = window.setTimeout(() => {
+      fsIdleTimerRef.current = null;
+      setFsIdle(true);
+    }, FULLSCREEN_IDLE_DELAY_MS);
+    return clearFsIdleTimer;
+  }, [clearFsIdleTimer, isFullscreen]);
+
+  useEffect(() => {
+    const syncFullscreen = (): void => {
+      const activeFs =
+        heroStageRef.current !== null && document.fullscreenElement === heroStageRef.current;
+      setIsFullscreen(activeFs);
+      if (!activeFs) {
+        setFsIdle(false);
+      } else {
+        heroStageRef.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      if (document.fullscreenElement !== null) {
+        void document.exitFullscreen().catch(() => undefined);
+      }
+    };
+  }, []);
+
+  const handleToggleFullscreen = useCallback(async (): Promise<void> => {
+    const stage = heroStageRef.current;
+    if (stage === null) return;
+    try {
+      if (document.fullscreenElement === stage) {
+        await document.exitFullscreen();
+      } else {
+        await stage.requestFullscreen();
+      }
+    } catch {
+      showNotice({ kind: 'error', text: '无法切换全屏模式' });
+    }
+  }, [showNotice]);
+
   const handleDownloadOne = useCallback(
     async (post: Post): Promise<void> => {
       const existing = downloadStates.get(post.id);
@@ -260,44 +323,6 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
     [downloadStates, showNotice]
   );
 
-  const handleDownloadAll = useCallback(async (): Promise<void> => {
-    if (posts.length === 0 || batchDownloading) return;
-    setBatchDownloading(true);
-    try {
-      const result = await window.booru.enqueueDownloads({
-        site: DAILY_SITE,
-        posts
-      });
-      if (!result.ok) {
-        showNotice({ kind: 'error', text: result.error.message });
-        return;
-      }
-      const added = result.data.taskIds.length;
-      const skipped = result.data.skipped;
-      if (added === 0 && skipped > 0) {
-        showNotice({ kind: 'info', text: `全部 ${skipped} 张壁纸已在下载目录中` });
-      } else if (skipped > 0) {
-        showNotice({
-          kind: 'success',
-          text: `已加入 ${added} 张壁纸，跳过 ${skipped} 张已下载`
-        });
-      } else {
-        showNotice({ kind: 'success', text: `已将 ${added} 张壁纸全部加入下载队列` });
-      }
-      void loadDownloads();
-    } catch {
-      showNotice({ kind: 'error', text: '批量下载失败，请稍后重试' });
-    } finally {
-      setBatchDownloading(false);
-    }
-  }, [batchDownloading, loadDownloads, posts, showNotice]);
-
-  const openViewerAt = useCallback((index: number, source?: HTMLButtonElement): void => {
-    setSelectedIndex(index);
-    setViewerSource(source ?? heroOpenRef.current ?? undefined);
-    setViewerIndex(index);
-  }, []);
-
   const stepSelected = useCallback(
     (delta: number): void => {
       if (posts.length === 0) return;
@@ -308,6 +333,7 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
 
   const handleStageKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>): void => {
+      if (isFullscreen) wakeFsChrome();
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
         stepSelected(-1);
@@ -316,12 +342,11 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
         stepSelected(1);
       }
     },
-    [stepSelected]
+    [isFullscreen, stepSelected, wakeFsChrome]
   );
 
   const safeSelectedIndex = posts.length === 0 ? 0 : Math.min(selectedIndex, posts.length - 1);
   const selectedPost = posts[safeSelectedIndex];
-  const viewerPost = viewerIndex !== null ? posts[viewerIndex] : undefined;
 
   const selectedDate =
     selectedPost === undefined
@@ -339,18 +364,17 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
   const selectedDownloaded = selectedDownload?.status === 'done';
   const heroFullReady = selectedPost !== undefined && loadedHeroIds.has(selectedPost.id);
 
+  const downloadLabel = selectedDownloaded
+    ? '打开所在文件夹'
+    : selectedDownloading && selectedDownload !== undefined
+      ? downloadStatusLabel(selectedDownload.status, selectedRatio)
+      : '下载原图';
+
   const newestDate = posts[0] === undefined ? null : formatDailyDateParts(posts[0].createdAt, 0);
   const favCountInDaily = posts.filter((post) => favoriteIds.has(post.id)).length;
   const downloadedCountInDaily = posts.filter(
     (post) => downloadStates.get(post.id)?.status === 'done'
   ).length;
-  const allDownloaded = posts.length > 0 && downloadedCountInDaily === posts.length;
-
-  const downloadButtonLabel = selectedDownloaded
-    ? '打开文件夹'
-    : selectedDownloading && selectedDownload !== undefined
-      ? downloadStatusLabel(selectedDownload.status, selectedRatio)
-      : '下载原图';
 
   return (
     <div className={styles.page}>
@@ -380,8 +404,8 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
           </p>
         </div>
 
-        <div className={styles.headerActions}>
-          {notice !== null ? (
+        {notice !== null ? (
+          <div className={styles.headerActions}>
             <p
               className={styles.notice}
               data-kind={notice.kind}
@@ -389,36 +413,8 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
             >
               {notice.text}
             </p>
-          ) : null}
-
-          {posts.length > 0 ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              loading={batchDownloading}
-              disabled={allDownloaded || loading}
-              className={styles.headerButton}
-              onClick={() => {
-                void handleDownloadAll();
-              }}
-            >
-              <Icon name={allDownloaded ? 'check' : 'download'} />
-              <span>{allDownloaded ? '已全部保存' : '保存全部'}</span>
-            </Button>
-          ) : null}
-
-          <IconButton
-            size="sm"
-            variant="secondary"
-            aria-label="刷新每日壁纸"
-            title="刷新每日壁纸"
-            disabled={loading}
-            className={`${styles.headerButton} ${loading ? styles.spinning : ''}`}
-            onClick={handleRefresh}
-          >
-            <Icon name="refresh" />
-          </IconButton>
-        </div>
+          </div>
+        ) : null}
       </header>
 
       <div className={styles.content}>
@@ -461,17 +457,29 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
           <div className={styles.gallery}>
             {/* 巨幕主舞台 */}
             <section
+              ref={heroStageRef}
+              tabIndex={-1}
               className={styles.heroStage}
+              data-fs-idle={isFullscreen && fsIdle ? 'true' : undefined}
               aria-label={`正在预览 ${selectedDate.fullDate} 的每日壁纸`}
               onKeyDown={handleStageKeyDown}
+              onPointerMove={() => {
+                if (isFullscreen) wakeFsChrome();
+              }}
+              onPointerDown={() => {
+                if (isFullscreen) wakeFsChrome();
+              }}
             >
               <button
-                ref={heroOpenRef}
                 type="button"
                 className={styles.heroOpen}
-                aria-label={`查看大图：${selectedDate.fullDate} ${selectedCopyright.title}`}
-                onClick={(event) => {
-                  openViewerAt(safeSelectedIndex, event.currentTarget);
+                aria-label={
+                  isFullscreen
+                    ? `退出全屏：${selectedDate.fullDate} ${selectedCopyright.title}`
+                    : `全屏预览：${selectedDate.fullDate} ${selectedCopyright.title}`
+                }
+                onClick={() => {
+                  void handleToggleFullscreen();
                 }}
               >
                 <span className={styles.heroMedia}>
@@ -501,7 +509,6 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
                     }}
                   />
                 </span>
-                <span className={styles.heroSheen} aria-hidden="true" />
               </button>
 
               {/* 顶部信息角标 */}
@@ -588,8 +595,10 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
 
                   <button
                     type="button"
-                    className={styles.heroActionPill}
+                    className={styles.heroIconAction}
                     data-state={selectedDownloaded ? 'done' : selectedDownloading ? 'busy' : 'idle'}
+                    aria-label={downloadLabel}
+                    title={downloadLabel}
                     onClick={(event) => {
                       event.stopPropagation();
                       void handleDownloadOne(selectedPost);
@@ -600,19 +609,20 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
                     ) : (
                       <Icon name={selectedDownloaded ? 'folder' : 'download'} />
                     )}
-                    <span>{downloadButtonLabel}</span>
                   </button>
 
                   <button
                     type="button"
                     className={`${styles.heroActionPill} ${styles.heroPrimaryPill}`}
+                    aria-pressed={isFullscreen}
+                    aria-label={isFullscreen ? '退出全屏' : '全屏预览'}
                     onClick={(event) => {
                       event.stopPropagation();
-                      openViewerAt(safeSelectedIndex, heroOpenRef.current ?? event.currentTarget);
+                      void handleToggleFullscreen();
                     }}
                   >
-                    <Icon name="external" />
-                    <span>查看大图</span>
+                    <Icon name={isFullscreen ? 'exitFullscreen' : 'fullscreen'} />
+                    <span>{isFullscreen ? '退出全屏' : '全屏'}</span>
                   </button>
                 </div>
               </div>
@@ -638,9 +648,6 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
                     title={`${parts.fullDate} · ${copy.title}`}
                     onClick={() => {
                       setSelectedIndex(idx);
-                    }}
-                    onDoubleClick={(event) => {
-                      openViewerAt(idx, event.currentTarget);
                     }}
                   >
                     <img
@@ -673,26 +680,6 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
           </div>
         )}
       </div>
-
-      {viewerPost === undefined ? null : (
-        <DetailOverlay
-          source={viewerSource}
-          posts={posts}
-          index={viewerIndex ?? 0}
-          favorited={favoriteIds.has(viewerPost.id)}
-          onToggleFavorite={toggleFavorite}
-          onIndexChange={(index) => {
-            setViewerIndex(index);
-            setSelectedIndex(index);
-          }}
-          onClose={() => {
-            setViewerIndex(null);
-          }}
-          onTagSearch={() => {
-            // Bing 壁纸没有标签体系，查看器内的标签搜索入口保持惰性
-          }}
-        />
-      )}
     </div>
   );
 }

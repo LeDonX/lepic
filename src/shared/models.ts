@@ -66,6 +66,8 @@ export type SearchCursor = { page: number } | { lastId: number };
 
 export interface PostPage {
   posts: Post[];
+  /** 热门首屏可先显示缩略图，稍后再取已补齐类型的同一页。 */
+  tagTypesPending?: boolean;
   /** 实际请求的页码；id: 游标翻页固定为 1 */
   page: number;
   /** 本页最后一条 id，供 id: 游标继续翻页；空页为 null */

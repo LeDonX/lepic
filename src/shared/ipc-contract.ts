@@ -102,6 +102,8 @@ export interface PostsRankingsInput {
   site: AnySiteId;
   period: RankingPeriod;
   page?: number;
+  /** 热门列表就绪时允许先返回，标签类型由同一个请求在后台补齐。 */
+  deferTagTypes?: boolean;
 }
 
 /** 03 §7 / DR-076：每日壁纸入参，站点须具备 `daily` 能力 */

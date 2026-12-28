@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { createPostsRankingsHandler } from '@main/ipc/handlers/posts-rankings';
 import type { HttpClient } from '@main/network/http';
 import { createMoebooruAdapter } from '@main/sites/moebooru';
 import { parseQuery } from '@main/sites/query';
 import { createAppError } from '@shared/errors';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const readFixture = (name: string): string =>
   readFileSync(resolve(process.cwd(), 'fixtures', 'yande', name), 'utf8');
@@ -58,6 +59,116 @@ const rawPost = (overrides: Record<string, unknown> = {}): Record<string, unknow
   status: 'active',
   source: null,
   ...overrides
+});
+
+describe('Konachan 榜单切换', () => {
+  const day = (day: number) => ({ kind: 'day' as const, date: { year: 2026, month: 12, day } });
+  const body = JSON.stringify({ posts: [rawPost({ tags: 'sky' })], tags: { sky: 'general' } });
+
+  it('同一热门榜共用请求，标签未返回也可先看到过滤后的列表', async () => {
+    const list = JSON.stringify([rawPost({ tags: 'sky' }), rawPost({ id: 2, rating: 'e' })]);
+    let finishTags: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      finishTags = resolve;
+    });
+    const request = vi.fn<HttpClient['request']>(async (path) => {
+      const popular = path.startsWith('/post/popular_recent');
+      if (!popular) await gate;
+      const types = JSON.stringify({ posts: [], tags: { sky: 'artist' } });
+      return { ok: true, data: { status: 200, body: popular ? list : types } };
+    });
+    const adapter = createMoebooruAdapter({ site: 'konachan', client: { site: 'konachan', request } });
+    const handler = createPostsRankingsHandler({
+      getAdapter: () => adapter,
+      isExplicitAllowed: () => false,
+      getBlacklist: () => []
+    });
+    const input = { site: 'konachan', period: { kind: 'popular' } } as const;
+    const first = adapter.rankings(input.period);
+    const preview = await handler({ ...input, deferTagTypes: true });
+    expect(preview).toMatchObject({
+      ok: true,
+      data: { posts: [{ id: 1, tags: [{ name: 'sky', type: 'general' }] }], tagTypesPending: true }
+    });
+    const full = handler(input);
+    finishTags();
+    await first;
+    expect(await full).toMatchObject({
+      ok: true,
+      data: { posts: [{ id: 1, tags: [{ name: 'sky', type: 'artist' }] }] }
+    });
+    expect(await handler({ ...input, deferTagTypes: true })).toEqual(await full);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('合并同一期在途请求，往返日期复用首页，翻页独立且缓存按时失效', async () => {
+    const { client, paths } = fakeClient(body);
+    const adapter = createMoebooruAdapter({ site: 'konachan', client });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100);
+    try {
+      await Promise.all([adapter.rankings(day(1)), adapter.rankings(day(1))]);
+      await adapter.rankings(day(2));
+      await adapter.rankings(day(1));
+      expect(paths).toHaveLength(2);
+      expect((await adapter.rankings(day(1), { page: 2 })).page).toBe(2);
+      now.mockReturnValue(300_101);
+      await adapter.rankings(day(1));
+      expect(paths).toHaveLength(4);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('切到缓存日期不重发请求，失败不缓存', async () => {
+    let calls = 0;
+    const client: HttpClient = {
+      site: 'konachan',
+      async request() {
+        calls++;
+        if (calls === 2) {
+          return { ok: false, error: createAppError('TIMEOUT', 'timeout') };
+        }
+        return { ok: true, data: { status: 200, body } };
+      }
+    };
+    const adapter = createMoebooruAdapter({ site: 'konachan', client });
+    await adapter.rankings(day(1));
+    const old = adapter.rankings(day(2));
+    await adapter.rankings(day(1));
+    await expect(old).rejects.toThrow('timeout');
+    await adapter.rankings(day(2));
+    expect(calls).toBe(3);
+  });
+
+  it('命中缓存时仍执行最新的黑名单和分级过滤', async () => {
+    const { client, paths } = fakeClient(JSON.stringify([
+      rawPost({ tags: 'sky' }), rawPost({ id: 2, rating: 'e' })
+    ]));
+    const adapter = createMoebooruAdapter({ site: 'konachan', client });
+    let filtered = false;
+    const handler = createPostsRankingsHandler({
+      getAdapter: () => adapter,
+      isExplicitAllowed: () => !filtered,
+      getBlacklist: () => filtered ? ['sky'] : []
+    });
+    const input = { site: 'konachan', period: day(1) };
+    expect(await handler(input)).toMatchObject({ ok: true, data: { posts: [{ id: 1 }, { id: 2 }] } });
+    filtered = true;
+    expect(await handler(input)).toMatchObject({ ok: true, data: { posts: [], blacklistFiltered: 1 } });
+    expect(paths).toHaveLength(1);
+  });
+
+  it('热门补取标签超时时仍展示图片，重访热门不重复补取', async () => {
+    const request = vi.fn<HttpClient['request']>()
+      .mockResolvedValueOnce({ ok: true, data: { status: 200, body: JSON.stringify([rawPost()]) } })
+      .mockResolvedValueOnce({ ok: false, error: createAppError('TIMEOUT', 'timeout') });
+    const adapter = createMoebooruAdapter({ site: 'konachan', client: { site: 'konachan', request } });
+    await adapter.rankings({ kind: 'popular' });
+    expect((await adapter.rankings({ kind: 'popular' })).posts).toHaveLength(1);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[0]?.[1]).toBeUndefined();
+    expect(request.mock.calls[1]?.[1]).toBeUndefined();
+  });
 });
 
 describe('moebooru 适配器归一化', () => {
