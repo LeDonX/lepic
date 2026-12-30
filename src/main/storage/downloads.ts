@@ -2,6 +2,7 @@ import type { SqlDatabase } from '@main/storage/db';
 import type { AnySiteId } from '@shared/constants';
 import { isAnySiteId } from '@shared/constants';
 import type { DownloadStatus, DownloadTask } from '@shared/downloads';
+import type { Post } from '@shared/models';
 
 /** 02 §7.2 / 03 §6.1：`download_tasks` 的读写，队列只通过本模块改状态 */
 export interface DownloadsStore {
@@ -24,6 +25,8 @@ export interface DownloadsStore {
   resetInterrupted(now: number): number;
   /** 02 §7.4：该站点是否已成功下过同一 md5（DR-037） */
   findCompletedMd5(site: AnySiteId, md5: string): boolean;
+  /** 缓存 Post 快照到既有 `posts` 表，供下载页在未落盘前展示缩略图（失败不影响入队） */
+  cachePostPreviews?(posts: readonly Post[]): void;
 }
 
 export interface CreateDownloadTask {
@@ -58,6 +61,7 @@ interface TaskRow {
   error: string | null;
   created_at: number | null;
   updated_at: number | null;
+  preview_url?: string | null;
 }
 
 const STATUSES: readonly string[] = [
@@ -79,6 +83,10 @@ function toSite(value: string): AnySiteId {
 }
 
 function toTask(row: TaskRow): DownloadTask {
+  const previewUrl =
+    typeof row.preview_url === 'string' && row.preview_url.trim() !== ''
+      ? row.preview_url.trim()
+      : undefined;
   return {
     id: row.id,
     site: toSite(row.site),
@@ -92,13 +100,28 @@ function toTask(row: TaskRow): DownloadTask {
     retries: row.retries ?? 0,
     error: row.error,
     createdAt: row.created_at ?? 0,
-    updatedAt: row.updated_at ?? 0
+    updatedAt: row.updated_at ?? 0,
+    ...(previewUrl !== undefined ? { previewUrl } : {})
   };
 }
 
 const SELECT_COLUMNS = `
-  id, site, post_id, url, md5, dest_path, status,
-  bytes_done, bytes_total, retries, error, created_at, updated_at
+  d.id, d.site, d.post_id, d.url, d.md5, d.dest_path, d.status,
+  d.bytes_done, d.bytes_total, d.retries, d.error, d.created_at, d.updated_at,
+  p.preview_url AS preview_url
+`;
+
+const UPSERT_PREVIEW_SQL = `
+INSERT INTO posts (
+  site, post_id, md5, preview_url, sample_url, file_url,
+  width, height, file_size, rating, score, tags_json, created_at, source, cached_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(site, post_id) DO UPDATE SET
+  preview_url = CASE
+    WHEN excluded.preview_url <> '' THEN excluded.preview_url
+    ELSE posts.preview_url
+  END,
+  cached_at = excluded.cached_at
 `;
 
 export function createDownloadsStore(database: SqlDatabase): DownloadsStore {
@@ -108,10 +131,19 @@ export function createDownloadsStore(database: SqlDatabase): DownloadsStore {
       bytes_done, bytes_total, retries, error, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, 'queued', 0, ?, 0, NULL, ?, ?)`
   );
-  const selectOne = database.prepare(`SELECT ${SELECT_COLUMNS} FROM download_tasks WHERE id = ?`);
-  const selectAll = database.prepare(
-    `SELECT ${SELECT_COLUMNS} FROM download_tasks ORDER BY created_at ASC, id ASC`
+  const selectOne = database.prepare(
+    `SELECT ${SELECT_COLUMNS}
+      FROM download_tasks d
+      LEFT JOIN posts p ON p.site = d.site AND p.post_id = d.post_id
+      WHERE d.id = ?`
   );
+  const selectAll = database.prepare(
+    `SELECT ${SELECT_COLUMNS}
+      FROM download_tasks d
+      LEFT JOIN posts p ON p.site = d.site AND p.post_id = d.post_id
+      ORDER BY d.created_at ASC, d.id ASC`
+  );
+  const upsertPreviewStmt = database.prepare(UPSERT_PREVIEW_SQL);
   const updateProgressStmt = database.prepare(
     `UPDATE download_tasks SET bytes_done = ?, bytes_total = ?, updated_at = ? WHERE id = ?`
   );
@@ -182,6 +214,29 @@ export function createDownloadsStore(database: SqlDatabase): DownloadsStore {
     },
     findCompletedMd5(site, md5) {
       return completedMd5Stmt.get(site, md5) !== undefined;
+    },
+    cachePostPreviews(posts) {
+      const now = Date.now();
+      for (const post of posts) {
+        if (post.previewUrl.trim() === '') continue;
+        upsertPreviewStmt.run(
+          post.site,
+          post.id,
+          post.md5,
+          post.previewUrl,
+          post.sampleUrl,
+          post.fileUrl,
+          post.width,
+          post.height,
+          post.fileSize,
+          post.rating,
+          post.score,
+          JSON.stringify(post.tags),
+          post.createdAt,
+          post.source ?? '',
+          now
+        );
+      }
     }
   };
 }

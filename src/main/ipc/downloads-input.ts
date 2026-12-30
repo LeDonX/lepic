@@ -5,6 +5,7 @@ import {
   DOWNLOAD_VARIANTS,
   type DownloadControlInput,
   type DownloadEnqueueInput,
+  type DownloadOpenInput,
   type DownloadRemoveInput,
   type DownloadRevealInput
 } from '@shared/downloads';
@@ -117,6 +118,14 @@ export function parseDownloadControlInput(raw: unknown): DownloadControlInput {
 }
 
 export function parseDownloadRevealInput(raw: unknown): DownloadRevealInput {
+  const parsed = revealSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw fail('下载任务参数无效', parsed.error.issues.map((issue) => issue.message).join('; '));
+  }
+  return parsed.data;
+}
+
+export function parseDownloadOpenInput(raw: unknown): DownloadOpenInput {
   const parsed = revealSchema.safeParse(raw);
   if (!parsed.success) {
     throw fail('下载任务参数无效', parsed.error.issues.map((issue) => issue.message).join('; '));

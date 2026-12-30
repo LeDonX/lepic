@@ -91,6 +91,7 @@ const api: BooruApi = {
   },
   enqueueDownloads: (input) => ipcRenderer.invoke(IPC_CHANNELS.downloadsEnqueue, input),
   controlDownload: (input) => ipcRenderer.invoke(IPC_CHANNELS.downloadsControl, input),
+  openDownload: (input) => ipcRenderer.invoke(IPC_CHANNELS.downloadsOpen, input),
   revealDownload: (input) => ipcRenderer.invoke(IPC_CHANNELS.downloadsReveal, input),
   deleteDownload: (input) => ipcRenderer.invoke(IPC_CHANNELS.downloadsDelete, input),
   clearDownloads: () => ipcRenderer.invoke(IPC_CHANNELS.downloadsClear),

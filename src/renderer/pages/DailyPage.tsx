@@ -11,12 +11,7 @@ import type { Post } from '@shared/models';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactElement } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import {
-  formatAspectRatio,
-  formatDailyDate,
-  formatDailyDateParts,
-  parseDailyCopyright
-} from './daily-utils';
+import { formatDailyDate, formatDailyDateParts, parseDailyCopyright } from './daily-utils';
 import styles from './DailyPage.module.css';
 
 export { formatDailyDate };
@@ -25,6 +20,9 @@ export { formatDailyDate };
 const DAILY_SITE = 'bing' as const;
 const SKELETON_COUNT = 8;
 const FULLSCREEN_IDLE_DELAY_MS = 2000;
+const CAROUSEL_INTERVAL_MS = 5000;
+const WHEEL_STEP_COOLDOWN_MS = 320;
+const WHEEL_STEP_MIN_DELTA = 6;
 
 interface DailyDownloadState {
   taskId: string;
@@ -51,9 +49,17 @@ function formatCounter(index: number, total: number): string {
   return `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
 }
 
+function isReducedMotionPreferred(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    document.documentElement.dataset['motion'] === 'reduced' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 /**
  * 02 §4 / T-52：每日壁纸画廊页，固定展示 Bing 最近 8 天壁纸（日期倒序）。
- * 自成一体的画廊体验：环境光晕 + 巨幕主舞台 + 底部 8 日胶片条，点击主图或按钮直接全屏纯享。
+ * 自成一体的画廊体验：横向轮播主舞台 + 底部 8 日胶片条，点击主图或按钮直接全屏纯享。
  */
 export function DailyPage({ active }: DailyPageProps): ReactElement {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -67,12 +73,18 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
   );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fsIdle, setFsIdle] = useState(false);
+  const [autoplay, setAutoplay] = useState(true);
+  const [stageHovered, setStageHovered] = useState(false);
+  const [docVisible, setDocVisible] = useState(() =>
+    typeof document === 'undefined' ? true : !document.hidden
+  );
   const [loadedHeroIds, setLoadedHeroIds] = useState<ReadonlySet<number>>(() => new Set());
 
   const loadedRef = useRef(false);
   const requestSeq = useRef(0);
   const noticeTimerRef = useRef<number | null>(null);
   const fsIdleTimerRef = useRef<number | null>(null);
+  const wheelLockUntilRef = useRef(0);
   const heroStageRef = useRef<HTMLElement | null>(null);
 
   const showNotice = useCallback((next: DailyNotice, autoClearMs = 3400): void => {
@@ -325,11 +337,65 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
 
   const stepSelected = useCallback(
     (delta: number): void => {
-      if (posts.length === 0) return;
-      setSelectedIndex((prev) => Math.max(0, Math.min(posts.length - 1, prev + delta)));
+      if (posts.length <= 1) return;
+      setSelectedIndex((prev) => (prev + delta + posts.length) % posts.length);
     },
     [posts.length]
   );
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const stage = heroStageRef.current;
+    if (stage === null) return;
+
+    const handleWheel = (event: WheelEvent): void => {
+      event.preventDefault();
+      wakeFsChrome();
+      if (posts.length <= 1) return;
+
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (Math.abs(delta) < WHEEL_STEP_MIN_DELTA) return;
+
+      const now = Date.now();
+      if (now < wheelLockUntilRef.current) return;
+      wheelLockUntilRef.current = now + WHEEL_STEP_COOLDOWN_MS;
+      stepSelected(delta > 0 ? 1 : -1);
+    };
+
+    stage.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      stage.removeEventListener('wheel', handleWheel);
+    };
+  }, [isFullscreen, posts.length, stepSelected, wakeFsChrome]);
+
+  useEffect(() => {
+    const handleVisibility = (): void => {
+      setDocVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  const safeSelectedIndex = posts.length === 0 ? 0 : Math.min(selectedIndex, posts.length - 1);
+  const isCarouselRunning =
+    active &&
+    posts.length > 1 &&
+    autoplay &&
+    docVisible &&
+    (!stageHovered || isFullscreen) &&
+    !isReducedMotionPreferred();
+
+  useEffect(() => {
+    if (!isCarouselRunning) return;
+    const timer = window.setTimeout(() => {
+      stepSelected(1);
+    }, CAROUSEL_INTERVAL_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isCarouselRunning, safeSelectedIndex, stepSelected]);
 
   const handleStageKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>): void => {
@@ -340,12 +406,15 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         stepSelected(1);
+      } else if (event.key === ' ') {
+        if (event.target instanceof HTMLButtonElement) return;
+        event.preventDefault();
+        setAutoplay((prev) => !prev);
       }
     },
     [isFullscreen, stepSelected, wakeFsChrome]
   );
 
-  const safeSelectedIndex = posts.length === 0 ? 0 : Math.min(selectedIndex, posts.length - 1);
   const selectedPost = posts[safeSelectedIndex];
 
   const selectedDate =
@@ -354,15 +423,12 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
       : formatDailyDateParts(selectedPost.createdAt, safeSelectedIndex);
   const selectedCopyright =
     selectedPost === undefined ? null : parseDailyCopyright(selectedPost.source);
-  const selectedAspect =
-    selectedPost === undefined ? null : formatAspectRatio(selectedPost.width, selectedPost.height);
   const selectedDownload =
     selectedPost === undefined ? undefined : downloadStates.get(selectedPost.id);
   const selectedRatio =
     selectedDownload === undefined ? null : downloadProgressRatio(selectedDownload);
   const selectedDownloading = isDownloadingStatus(selectedDownload?.status);
   const selectedDownloaded = selectedDownload?.status === 'done';
-  const heroFullReady = selectedPost !== undefined && loadedHeroIds.has(selectedPost.id);
 
   const downloadLabel = selectedDownloaded
     ? '打开所在文件夹'
@@ -370,52 +436,17 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
       ? downloadStatusLabel(selectedDownload.status, selectedRatio)
       : '下载原图';
 
-  const newestDate = posts[0] === undefined ? null : formatDailyDateParts(posts[0].createdAt, 0);
-  const favCountInDaily = posts.filter((post) => favoriteIds.has(post.id)).length;
-  const downloadedCountInDaily = posts.filter(
-    (post) => downloadStates.get(post.id)?.status === 'done'
-  ).length;
-
   return (
     <div className={styles.page}>
-      {/* 环境光晕：取当前选中壁纸的低饱和柔光铺底，随切日平滑过渡 */}
-      {selectedPost !== undefined ? (
-        <div className={styles.ambient} aria-hidden="true">
-          <img
-            key={selectedPost.id}
-            src={selectedPost.previewUrl}
-            alt=""
-            className={styles.ambientImage}
-            referrerPolicy="no-referrer"
-          />
-        </div>
+      {notice !== null ? (
+        <p
+          className={styles.notice}
+          data-kind={notice.kind}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+        >
+          {notice.text}
+        </p>
       ) : null}
-
-      <header className={styles.header}>
-        <div className={styles.headerLead}>
-          <div className={styles.titleRow}>
-            <h1 className={styles.title}>每日壁纸</h1>
-            <span className={styles.sourcePill}>Bing 精选</span>
-          </div>
-          <p className={styles.subtitle}>
-            {newestDate !== null ? `最新 ${newestDate.shortDate} · ` : ''}最近 8 天
-            {favCountInDaily > 0 ? ` · 已收藏 ${favCountInDaily}` : ''}
-            {downloadedCountInDaily > 0 ? ` · 已保存 ${downloadedCountInDaily}` : ''}
-          </p>
-        </div>
-
-        {notice !== null ? (
-          <div className={styles.headerActions}>
-            <p
-              className={styles.notice}
-              data-kind={notice.kind}
-              role={notice.kind === 'error' ? 'alert' : 'status'}
-            >
-              {notice.text}
-            </p>
-          </div>
-        ) : null}
-      </header>
 
       <div className={styles.content}>
         {error !== null ? (
@@ -455,14 +486,21 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
           </EmptyState>
         ) : (
           <div className={styles.gallery}>
-            {/* 巨幕主舞台 */}
+            {/* 轮播主舞台 */}
             <section
               ref={heroStageRef}
               tabIndex={-1}
               className={styles.heroStage}
               data-fs-idle={isFullscreen && fsIdle ? 'true' : undefined}
+              aria-roledescription="轮播图"
               aria-label={`正在预览 ${selectedDate.fullDate} 的每日壁纸`}
               onKeyDown={handleStageKeyDown}
+              onPointerEnter={() => {
+                setStageHovered(true);
+              }}
+              onPointerLeave={() => {
+                setStageHovered(false);
+              }}
               onPointerMove={() => {
                 if (isFullscreen) wakeFsChrome();
               }}
@@ -482,66 +520,85 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
                   void handleToggleFullscreen();
                 }}
               >
-                <span className={styles.heroMedia}>
-                  {/* 缩略图瞬时垫底，高清 1920x1080 就绪后平滑淡入 */}
-                  <img
-                    src={selectedPost.previewUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className={styles.heroThumb}
-                    referrerPolicy="no-referrer"
-                  />
-                  <img
-                    key={selectedPost.id}
-                    src={selectedPost.sampleUrl}
-                    alt={`${selectedDate.fullDate} 每日壁纸：${selectedCopyright.title}`}
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    className={styles.heroImage}
-                    data-loaded={heroFullReady ? 'true' : undefined}
-                    onLoad={() => {
-                      setLoadedHeroIds((prev) => {
-                        if (prev.has(selectedPost.id)) return prev;
-                        const next = new Set(prev);
-                        next.add(selectedPost.id);
-                        return next;
-                      });
-                    }}
-                  />
+                <span
+                  className={styles.heroTrack}
+                  style={{ transform: `translate3d(-${safeSelectedIndex * 100}%, 0, 0)` }}
+                >
+                  {posts.map((post, idx) => {
+                    const slideDate = formatDailyDateParts(post.createdAt, idx);
+                    const slideCopy = parseDailyCopyright(post.source);
+                    const isSlideLoaded = loadedHeroIds.has(post.id);
+                    return (
+                      <span
+                        key={`${post.site}-${post.id}`}
+                        className={styles.heroSlide}
+                        aria-hidden={idx !== safeSelectedIndex}
+                      >
+                        {/* 缩略图瞬时垫底，高清 1920x1080 就绪后平滑淡入 */}
+                        <img
+                          src={post.previewUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className={styles.heroThumb}
+                          referrerPolicy="no-referrer"
+                        />
+                        <img
+                          src={post.sampleUrl}
+                          alt={`${slideDate.fullDate} 每日壁纸：${slideCopy.title}`}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className={styles.heroImage}
+                          data-loaded={isSlideLoaded ? 'true' : undefined}
+                          onLoad={() => {
+                            setLoadedHeroIds((prev) => {
+                              if (prev.has(post.id)) return prev;
+                              const next = new Set(prev);
+                              next.add(post.id);
+                              return next;
+                            });
+                          }}
+                        />
+                      </span>
+                    );
+                  })}
                 </span>
               </button>
 
-              {/* 顶部信息角标 */}
+              {/* 顶部页码与轮播控制 */}
               <div className={styles.heroTop}>
-                <div className={styles.heroBadges}>
-                  {selectedDate.relativeLabel !== null ? (
-                    <span
-                      className={styles.heroBadge}
-                      data-today={safeSelectedIndex === 0 ? 'true' : undefined}
+                {posts.length > 1 ? (
+                  <div className={styles.heroCounterGroup}>
+                    <button
+                      type="button"
+                      className={styles.autoplayToggle}
+                      aria-pressed={autoplay}
+                      aria-label={autoplay ? '暂停轮播' : '开始轮播'}
+                      title={autoplay ? '暂停轮播（Space）' : '开始轮播（Space）'}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setAutoplay((prev) => !prev);
+                      }}
                     >
-                      {safeSelectedIndex === 0 ? (
-                        <span className={styles.todayDot} aria-hidden="true" />
-                      ) : null}
-                      {selectedDate.relativeLabel}
+                      <Icon name={autoplay ? 'pause' : 'play'} />
+                    </button>
+                    <span className={styles.heroCounterDivider} aria-hidden="true" />
+                    <span className={styles.heroCounterText}>
+                      {formatCounter(safeSelectedIndex, posts.length)}
                     </span>
-                  ) : null}
-                  <span className={styles.heroBadge}>
-                    {selectedPost.width} × {selectedPost.height}
-                    {selectedAspect !== null ? ` · ${selectedAspect}` : ''}
+                  </div>
+                ) : (
+                  <span className={styles.heroCounter}>
+                    {formatCounter(safeSelectedIndex, posts.length)}
                   </span>
-                </div>
-
-                <span className={styles.heroCounter}>
-                  {formatCounter(safeSelectedIndex, posts.length)}
-                </span>
+                )}
               </div>
 
-              {/* 左右切图浮标 */}
+              {/* 左右切图浮标（循环轮播） */}
               <button
                 type="button"
                 className={`${styles.stageNav} ${styles.stageNavPrev}`}
-                aria-label="查看更新一天"
-                disabled={safeSelectedIndex === 0}
+                aria-label="上一张壁纸"
+                disabled={posts.length <= 1}
                 onClick={(event) => {
                   event.stopPropagation();
                   stepSelected(-1);
@@ -552,8 +609,8 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
               <button
                 type="button"
                 className={`${styles.stageNav} ${styles.stageNavNext}`}
-                aria-label="查看更早一天"
-                disabled={safeSelectedIndex >= posts.length - 1}
+                aria-label="下一张壁纸"
+                disabled={posts.length <= 1}
                 onClick={(event) => {
                   event.stopPropagation();
                   stepSelected(1);
@@ -626,6 +683,16 @@ export function DailyPage({ active }: DailyPageProps): ReactElement {
                   </button>
                 </div>
               </div>
+
+              {/* 轮播倒计时细条 */}
+              {isCarouselRunning ? (
+                <span
+                  key={safeSelectedIndex}
+                  className={styles.carouselProgress}
+                  style={{ animationDuration: `${CAROUSEL_INTERVAL_MS}ms` }}
+                  aria-hidden="true"
+                />
+              ) : null}
             </section>
 
             {/* 底部 8 日胶片条 */}

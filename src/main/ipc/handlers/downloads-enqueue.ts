@@ -1,6 +1,7 @@
 import type { DownloadQueue } from '@main/download/queue';
 import type { DownloadEnqueueResult } from '@shared/downloads';
 import { AppErrorException, createAppError, type Result } from '@shared/errors';
+import type { Post } from '@shared/models';
 
 import { parseDownloadEnqueueInput } from '../downloads-input';
 
@@ -13,7 +14,8 @@ export type DownloadsEnqueueHandler = (raw: unknown) => Promise<Result<DownloadE
  */
 export function createDownloadsEnqueueHandler(
   queue: Pick<DownloadQueue, 'enqueue'>,
-  ensureDestination?: () => Promise<Result<void>>
+  ensureDestination?: () => Promise<Result<void>>,
+  savePreviews?: (posts: readonly Post[]) => void
 ): DownloadsEnqueueHandler {
   return async (raw) => {
     try {
@@ -23,7 +25,16 @@ export function createDownloadsEnqueueHandler(
         const ensured = await ensureDestination();
         if (!ensured.ok) return { ok: false, error: ensured.error };
       }
-      return { ok: true, data: queue.enqueue(input) };
+      const result = queue.enqueue(input);
+      // 预览图缓存失败不得影响入队主流程
+      if (savePreviews !== undefined) {
+        try {
+          savePreviews(input.posts);
+        } catch {
+          // ignore
+        }
+      }
+      return { ok: true, data: result };
     } catch (error) {
       if (error instanceof AppErrorException) return { ok: false, error: error.appError };
       return {

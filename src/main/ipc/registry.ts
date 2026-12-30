@@ -13,6 +13,8 @@ import { createDownloadsControlHandler } from '@main/ipc/handlers/downloads-cont
 import { createDownloadsDeleteHandler } from '@main/ipc/handlers/downloads-delete';
 import { createDownloadsEnqueueHandler } from '@main/ipc/handlers/downloads-enqueue';
 import { createDownloadsListHandler } from '@main/ipc/handlers/downloads-list';
+import { createDownloadsOpenHandler } from '@main/ipc/handlers/downloads-open';
+import { createDownloadsPreviewHandler } from '@main/ipc/handlers/downloads-preview';
 import { createDownloadsRevealHandler } from '@main/ipc/handlers/downloads-reveal';
 import { createFavoritesListHandler } from '@main/ipc/handlers/favorites-list';
 import { createFavoritesToggleHandler } from '@main/ipc/handlers/favorites-toggle';
@@ -56,7 +58,11 @@ import { CF_CLEARANCE_COOKIE } from '@shared/cf';
 import { imageHostSite } from '@shared/constants';
 import type { DownloadProgressEvent } from '@shared/downloads';
 import { createAppError } from '@shared/errors';
-import { IMAGE_PROTOCOL_SCHEME, parseImageProtocolUrl } from '@shared/image-protocol';
+import {
+  IMAGE_PROTOCOL_SCHEME,
+  parseDownloadPreviewUrl,
+  parseImageProtocolUrl
+} from '@shared/image-protocol';
 import {
   type FollowsUpdatedEvent,
   type ImageProgress,
@@ -71,6 +77,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  nativeImage,
   type OpenDialogOptions,
   protocol,
   shell
@@ -211,8 +218,9 @@ export function registerIpcHandlers(): void {
   const runDiagnostics = createDiagRunHandler(diagnostics);
   /** DR-063：队列在写盘失败时回调此槽位，实际处理函数在队列创建后接线 */
   const destinationRepair: { request: (() => Promise<string | null>) | null } = { request: null };
+  const downloadsStore = createDownloadsStore(getDatabase());
   const downloads = createDownloadQueue({
-    store: createDownloadsStore(getDatabase()),
+    store: downloadsStore,
     transport: downloadTransport,
     // DR-040：目录/模板/并发读 `config.json#downloads`，空目录回落到 userData/downloads
     destinationDir: initialSettings.downloads.destinationDir || defaultDownloadDir,
@@ -276,13 +284,30 @@ export function registerIpcHandlers(): void {
     });
     return destinationRepairInFlight;
   };
-  const enqueueDownloads = createDownloadsEnqueueHandler(downloads, ensureDownloadDestination);
+  const enqueueDownloads = createDownloadsEnqueueHandler(
+    downloads,
+    ensureDownloadDestination,
+    (posts) => downloadsStore.cachePostPreviews?.(posts)
+  );
   const controlDownload = createDownloadsControlHandler(downloads);
   const listDownloads = createDownloadsListHandler(downloads);
+  const openDownload = createDownloadsOpenHandler({
+    list: () => downloads.list(),
+    openPath: (path) => shell.openPath(path)
+  });
   const revealDownload = createDownloadsRevealHandler({
     list: () => downloads.list(),
     showItemInFolder: (path) => shell.showItemInFolder(path),
     openPath: (path) => shell.openPath(path)
+  });
+  const previewDownload = createDownloadsPreviewHandler({
+    list: () => downloads.list(),
+    transport: imageTransport,
+    createThumbnail: async (path, size) => {
+      const thumb = await nativeImage.createThumbnailFromPath(path, size);
+      if (thumb.isEmpty()) return null;
+      return thumb.toPNG();
+    }
   });
   const deleteDownload = createDownloadsDeleteHandler(downloads);
   const clearDownloads = createDownloadsClearHandler(downloads);
@@ -382,6 +407,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.followsMarkRead, (_event, raw: unknown) => markFollowsRead(raw));
   ipcMain.handle(IPC_CHANNELS.downloadsEnqueue, (_event, raw: unknown) => enqueueDownloads(raw));
   ipcMain.handle(IPC_CHANNELS.downloadsControl, (_event, raw: unknown) => controlDownload(raw));
+  ipcMain.handle(IPC_CHANNELS.downloadsOpen, (_event, raw: unknown) => openDownload(raw));
   ipcMain.handle(IPC_CHANNELS.downloadsReveal, (_event, raw: unknown) => revealDownload(raw));
   ipcMain.handle(IPC_CHANNELS.downloadsDelete, (_event, raw: unknown) => deleteDownload(raw));
   ipcMain.handle(IPC_CHANNELS.downloadsClear, () => clearDownloads());
@@ -412,6 +438,12 @@ export function registerIpcHandlers(): void {
     }
   };
   protocol.handle(IMAGE_PROTOCOL_SCHEME, (request) => {
+    const downloadPreview = parseDownloadPreviewUrl(request.url);
+    if (downloadPreview !== null) {
+      return previewDownload(downloadPreview.taskId, request.signal, {
+        full: downloadPreview.full === true
+      });
+    }
     const parsed = parseImageProtocolUrl(request.url);
     if (parsed === null) {
       return new Response(null, { status: 400, headers: { 'cache-control': 'no-store' } });

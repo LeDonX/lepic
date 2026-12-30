@@ -76,6 +76,14 @@
   --glass-shadow: 0 10px 30px rgba(76, 84, 110, 0.14), 0 2px 8px rgba(76, 84, 110, 0.08);
   --glass-blur: 18px;
   --control-focus: 0 0 0 3px rgba(61, 143, 209, 0.22);
+  /* 极简中性半透明滚动条（克制雾面灰蓝，静止隐形、悬停/滚动浮现） */
+  --scrollbar-thumb: rgba(48, 58, 76, 0.24);
+  --scrollbar-thumb-hover: rgba(48, 58, 76, 0.42);
+  --scrollbar-thumb-active: rgba(48, 58, 76, 0.56);
+  --scrollbar-thumb-h: rgba(48, 58, 76, 0.24);
+  --scrollbar-thumb-h-hover: rgba(48, 58, 76, 0.42);
+  --scrollbar-thumb-h-active: rgba(48, 58, 76, 0.56);
+  --scrollbar-fallback-color: rgba(48, 58, 76, 0.34);
 
   /* 07 DR-095：外壳尺寸与侧栏展开收起动效 */
   --titlebar-height: 42px;
@@ -127,6 +135,13 @@
 
   --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-gallery: 0 8px 30px rgba(0, 0, 0, 0.45);
+  --scrollbar-thumb: rgba(230, 235, 245, 0.24);
+  --scrollbar-thumb-hover: rgba(230, 235, 245, 0.42);
+  --scrollbar-thumb-active: rgba(230, 235, 245, 0.56);
+  --scrollbar-thumb-h: rgba(230, 235, 245, 0.24);
+  --scrollbar-thumb-h-hover: rgba(230, 235, 245, 0.42);
+  --scrollbar-thumb-h-active: rgba(230, 235, 245, 0.56);
+  --scrollbar-fallback-color: rgba(230, 235, 245, 0.34);
 }
 
 :root[data-theme='light'][data-visual-style='sky-glass'] {
@@ -164,6 +179,13 @@
   --sky-control-selected: rgba(249, 252, 255, 0.52);
   --sky-control-ink: #f9fbff;
   --sky-control-text-shadow: 0 1px 2px rgba(37, 58, 94, 0.44);
+  --scrollbar-thumb: rgba(38, 61, 92, 0.24);
+  --scrollbar-thumb-hover: rgba(38, 61, 92, 0.44);
+  --scrollbar-thumb-active: rgba(38, 61, 92, 0.58);
+  --scrollbar-thumb-h: rgba(38, 61, 92, 0.24);
+  --scrollbar-thumb-h-hover: rgba(38, 61, 92, 0.44);
+  --scrollbar-thumb-h-active: rgba(38, 61, 92, 0.58);
+  --scrollbar-fallback-color: rgba(38, 61, 92, 0.34);
 }
 
 :root[data-theme='light'][data-visual-style='sky-glass'][data-bg-preset='design'] {

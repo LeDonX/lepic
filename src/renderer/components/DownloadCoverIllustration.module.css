@@ -1,0 +1,258 @@
+.root {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
+
+  /* Default (pending) palette — soft sky & lavender */
+  --cov-bg-a: #e9f3ff;
+  --cov-bg-b: #f1efff;
+  --cov-bg-c: #f8e8f2;
+  --cov-glow: rgba(140, 194, 255, 0.45);
+  --cov-orb: rgba(186, 173, 255, 0.34);
+  --cov-cloud: rgba(255, 255, 255, 0.8);
+  --cov-card: rgba(255, 255, 255, 0.92);
+  --cov-card-alt: rgba(235, 244, 255, 0.82);
+  --cov-card-stroke: rgba(255, 255, 255, 0.96);
+  --cov-folder: rgba(212, 227, 250, 0.88);
+  --cov-shadow: rgba(65, 96, 142, 0.14);
+  --cov-scene-a: #cbe4ff;
+  --cov-scene-b: #e6e4ff;
+  --cov-sun: #ffd88a;
+  --cov-hill-a: #8ebeff;
+  --cov-hill-b: #b4a7ff;
+  --cov-dash: rgba(98, 134, 186, 0.36);
+  --cov-ink-soft: rgba(71, 98, 130, 0.28);
+  --cov-accent: #6fb2ff;
+  --cov-spark: #f5b14c;
+  --cov-badge-a: #8cc4ff;
+  --cov-badge-b: #4e91f0;
+}
+
+/* 有记录但源文件打不开 / 已移动 / 已删除：柔和暖杏 + 浅薰衣草 */
+.root[data-variant='missing'] {
+  --cov-bg-a: #fff3e4;
+  --cov-bg-b: #f7eefb;
+  --cov-bg-c: #eaf2ff;
+  --cov-glow: rgba(252, 202, 134, 0.44);
+  --cov-orb: rgba(206, 184, 255, 0.34);
+  --cov-folder: rgba(247, 226, 198, 0.88);
+  --cov-scene-a: #fde8d1;
+  --cov-scene-b: #efe9fa;
+  --cov-sun: #ffc874;
+  --cov-hill-a: #d5b9e8;
+  --cov-hill-b: #f2be91;
+  --cov-dash: rgba(186, 132, 82, 0.38);
+  --cov-ink-soft: rgba(132, 102, 84, 0.26);
+  --cov-accent: #e59b4c;
+  --cov-spark: #c0a3f5;
+  --cov-badge-a: #ffbe73;
+  --cov-badge-b: #eb8544;
+}
+
+/* 下载失败且无预览图：柔和珊瑚粉 + 淡蓝 */
+.root[data-variant='failed'] {
+  --cov-bg-a: #ffedf0;
+  --cov-bg-b: #f8eff6;
+  --cov-bg-c: #edf2ff;
+  --cov-glow: rgba(249, 168, 178, 0.42);
+  --cov-orb: rgba(255, 199, 168, 0.34);
+  --cov-scene-a: #ffdde4;
+  --cov-scene-b: #f2e8f8;
+  --cov-sun: #ffc099;
+  --cov-hill-a: #efa4b6;
+  --cov-hill-b: #c9b5f2;
+  --cov-ink-soft: rgba(140, 92, 104, 0.28);
+  --cov-accent: #ec6b77;
+  --cov-spark: #f5b14c;
+  --cov-badge-a: #ff989d;
+  --cov-badge-b: #e65762;
+}
+
+:global(html[data-theme='dark']) .root {
+  --cov-bg-a: #1d2638;
+  --cov-bg-b: #23243b;
+  --cov-bg-c: #2b2336;
+  --cov-glow: rgba(94, 148, 255, 0.26);
+  --cov-orb: rgba(154, 136, 255, 0.22);
+  --cov-cloud: rgba(164, 192, 232, 0.14);
+  --cov-card: rgba(46, 56, 76, 0.9);
+  --cov-card-alt: rgba(34, 42, 58, 0.86);
+  --cov-card-stroke: rgba(208, 222, 248, 0.26);
+  --cov-folder: rgba(58, 72, 98, 0.85);
+  --cov-shadow: rgba(0, 0, 0, 0.42);
+  --cov-scene-a: #293b5c;
+  --cov-scene-b: #322f52;
+  --cov-sun: #e9bf72;
+  --cov-hill-a: #5380c4;
+  --cov-hill-b: #6d61ab;
+  --cov-dash: rgba(164, 190, 228, 0.34);
+  --cov-ink-soft: rgba(185, 202, 228, 0.32);
+  --cov-accent: #7cb0ff;
+  --cov-spark: #f3bc62;
+}
+
+:global(html[data-theme='dark']) .root[data-variant='missing'] {
+  --cov-bg-a: #2c2426;
+  --cov-bg-b: #272235;
+  --cov-bg-c: #1e2736;
+  --cov-glow: rgba(235, 168, 92, 0.24);
+  --cov-orb: rgba(176, 146, 255, 0.2);
+  --cov-folder: rgba(74, 60, 56, 0.86);
+  --cov-scene-a: #42332c;
+  --cov-scene-b: #342b47;
+  --cov-hill-a: #7d6296;
+  --cov-hill-b: #a87954;
+  --cov-dash: rgba(240, 184, 120, 0.36);
+  --cov-accent: #f0ae64;
+  --cov-spark: #bba2f7;
+}
+
+:global(html[data-theme='dark']) .root[data-variant='failed'] {
+  --cov-bg-a: #2e2028;
+  --cov-bg-b: #282234;
+  --cov-bg-c: #1f2636;
+  --cov-glow: rgba(240, 112, 128, 0.24);
+  --cov-orb: rgba(240, 166, 128, 0.18);
+  --cov-scene-a: #472b36;
+  --cov-scene-b: #332944;
+  --cov-hill-a: #9e5a6c;
+  --cov-hill-b: #6e5a98;
+  --cov-accent: #ff8289;
+  --cov-spark: #f3bc62;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.floatSlow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covFloat 5.2s ease-in-out infinite;
+}
+
+.floatAlt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covFloatAlt 4.4s ease-in-out infinite;
+}
+
+.bobSoft {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covBob 2.2s ease-in-out infinite;
+}
+
+.driftSlow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covDrift 7.5s ease-in-out infinite;
+}
+
+.driftAlt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covDriftAlt 8.6s ease-in-out infinite;
+}
+
+.pulseSoft {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covPulse 3.4s ease-in-out infinite;
+}
+
+.pulseAlt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: covPulse 3.9s ease-in-out 0.9s infinite;
+}
+
+@keyframes covFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes covFloatAlt {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(3deg);
+  }
+}
+
+@keyframes covBob {
+  0%,
+  100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(2.5px);
+  }
+}
+
+@keyframes covDrift {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(8px);
+  }
+}
+
+@keyframes covDriftAlt {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+}
+
+@keyframes covPulse {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+:global(:root[data-motion='reduced']) .floatSlow,
+:global(:root[data-motion='reduced']) .floatAlt,
+:global(:root[data-motion='reduced']) .bobSoft,
+:global(:root[data-motion='reduced']) .driftSlow,
+:global(:root[data-motion='reduced']) .driftAlt,
+:global(:root[data-motion='reduced']) .pulseSoft,
+:global(:root[data-motion='reduced']) .pulseAlt {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-motion='system']) .floatSlow,
+  :global(:root[data-motion='system']) .floatAlt,
+  :global(:root[data-motion='system']) .bobSoft,
+  :global(:root[data-motion='system']) .driftSlow,
+  :global(:root[data-motion='system']) .driftAlt,
+  :global(:root[data-motion='system']) .pulseSoft,
+  :global(:root[data-motion='system']) .pulseAlt {
+    animation: none;
+  }
+}

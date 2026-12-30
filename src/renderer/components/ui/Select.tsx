@@ -70,11 +70,13 @@ export function Select({
   const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const searchRef = useRef({ text: '', time: 0 });
   const prevValueRef = useRef(value);
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const selected = options[selectedIndex];
+  const selectedLabel = selected?.label ?? '';
+  const prevLabelRef = useRef(selectedLabel);
   const swapTimerRef = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const selectedIndex = options.findIndex((option) => option.value === value);
-  const selected = options[selectedIndex];
   const expanded = open && !disabled;
   const previousDisabled = useRef(disabled);
   useLayoutEffect(() => {
@@ -82,8 +84,9 @@ export function Select({
     previousDisabled.current = disabled;
   }, [disabled]);
   useLayoutEffect(() => {
-    if (prevValueRef.current === value) return;
+    if (prevValueRef.current === value && prevLabelRef.current === selectedLabel) return;
     prevValueRef.current = value;
+    prevLabelRef.current = selectedLabel;
     const trigger = anchorRef.current;
     if (!trigger) return;
     trigger.dataset.swapped = 'true';
@@ -95,7 +98,7 @@ export function Select({
     return () => {
       if (swapTimerRef.current !== null) window.clearTimeout(swapTimerRef.current);
     };
-  }, [value]);
+  }, [selectedLabel, value]);
   const activeOption = options[active];
   const activeIndex = activeOption && !activeOption.disabled ? active : -1;
   const close = useCallback(() => setOpen(false), []);
@@ -228,7 +231,9 @@ export function Select({
               aria-hidden="true"
             />
           )}
-          <span className={styles.selectLabel}>{selected?.label ?? ''}</span>
+          <span className={styles.selectLabel} data-select-label="">
+            {selectedLabel}
+          </span>
         </span>
         <span className={styles.chevron} aria-hidden="true">
           <Icon name="down" />

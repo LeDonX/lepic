@@ -5,7 +5,8 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background-color: rgba(15, 17, 21, 0.56);
+  background-color: rgba(15, 21, 32, 0.36);
+  backdrop-filter: blur(6px);
 }
 
 .dialog {
@@ -13,15 +14,17 @@
   width: min(420px, 100%);
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background-color: var(--bg-surface);
-  box-shadow: var(--shadow-card);
+  padding: 22px 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background-color: var(--glass-surface-strong);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
 }
 
 .title {
   margin: 0;
+  color: var(--text-primary);
   font-size: var(--text-title);
   font-weight: 600;
 }
@@ -41,8 +44,10 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
 .cancel,

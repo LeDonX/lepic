@@ -1,4 +1,4 @@
-/* 02 §4 / T-52：每日壁纸画廊页——环境光晕 + 巨幕主舞台 + 8 日胶片条 */
+/* 02 §4 / T-52：每日壁纸画廊页——横向轮播主舞台 + 8 日胶片条 */
 .page {
   position: relative;
   display: flex;
@@ -6,130 +6,19 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding: var(--space-4) var(--space-6) var(--space-4);
+  padding: var(--space-2) var(--space-6) var(--space-4);
   gap: var(--space-3);
-  isolation: isolate;
 }
 
-/* 随选中壁纸呼吸的柔和环境光晕，限制在本页内不污染外壳。
-   不使用 mask-image，避免详情开合时与外层 filter: blur(18px) 叠加造成 GPU 瓦片闪烁。 */
-.ambient {
-  position: absolute;
-  inset: -12% -6% 14%;
-  z-index: 0;
-  overflow: hidden;
-  opacity: 0.2;
-  filter: blur(52px) saturate(1.35);
-  pointer-events: none;
-  transition: opacity 220ms ease-out;
-}
-
-:global(html[data-theme='dark']) .ambient {
-  opacity: 0.24;
-}
-
-:global(html[data-detail-open='true']) .ambient,
-:global(html[data-theme='dark'][data-detail-open='true']) .ambient {
-  opacity: 0;
-}
-
-.ambientImage {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.12);
-  animation: ambientFadeIn 520ms var(--ease-out) both;
-}
-
-@keyframes ambientFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* ==================== 顶部标题栏 ==================== */
-.header {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 40px;
-}
-
-.headerLead {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-page-title);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-
-.sourcePill {
-  display: inline-flex;
-  align-items: center;
-  height: 21px;
-  padding: 0 9px;
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--glass-surface);
-  color: var(--primary-text);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  backdrop-filter: blur(12px);
-}
-
-.subtitle {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .title,
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .subtitle {
-  color: var(--sky-control-ink);
-  text-shadow: var(--sky-control-text-shadow);
-}
-
-:global(html[data-theme='light'][data-visual-style='sky-glass']) .sourcePill {
-  border-color: rgba(255, 255, 255, 0.34);
-  background: rgba(249, 252, 255, 0.2);
-  color: #ffffff;
-  text-shadow: var(--sky-control-text-shadow);
-}
-
-.headerActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-
+/* 顶部居中浮动提示胶囊（仅操作反馈时出现，不占布局空间） */
 .notice {
-  max-width: 300px;
+  position: absolute;
+  top: var(--space-4);
+  left: 50%;
+  z-index: 20;
+  max-width: min(360px, calc(100% - 48px));
   margin: 0;
-  padding: 5px 12px;
+  padding: 6px 14px;
   overflow: hidden;
   border: 1px solid var(--glass-border);
   border-radius: 999px;
@@ -138,8 +27,10 @@
   font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(20, 32, 56, 0.1);
-  backdrop-filter: blur(14px);
+  pointer-events: none;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 20px rgba(20, 32, 56, 0.14);
+  backdrop-filter: blur(16px);
   animation: noticeIn 200ms var(--ease-out) both;
 }
 
@@ -154,11 +45,11 @@
 @keyframes noticeIn {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.96);
+    transform: translate(-50%, -6px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate(-50%, 0) scale(1);
   }
 }
 
@@ -207,14 +98,6 @@
   transform: none;
 }
 
-.heroStage:fullscreen .heroTop {
-  justify-content: flex-end;
-}
-
-.heroStage:fullscreen .heroBadges {
-  display: none;
-}
-
 .heroStage:fullscreen .heroTop,
 .heroStage:fullscreen .heroFooter {
   transition: opacity 280ms ease-out;
@@ -229,7 +112,8 @@
 }
 
 .heroStage:fullscreen[data-fs-idle='true'] .heroTop,
-.heroStage:fullscreen[data-fs-idle='true'] .heroFooter {
+.heroStage:fullscreen[data-fs-idle='true'] .heroFooter,
+.heroStage:fullscreen[data-fs-idle='true'] .carouselProgress {
   opacity: 0;
   pointer-events: none;
 }
@@ -253,10 +137,19 @@
   border-radius: inherit;
 }
 
-.heroMedia {
-  position: absolute;
-  inset: 0;
-  display: block;
+.heroTrack {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 560ms cubic-bezier(0.22, 0.72, 0.24, 1);
+  will-change: transform;
+}
+
+.heroSlide {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -292,7 +185,7 @@
   transform: scale(1.022);
 }
 
-/* 顶部角标栏 */
+/* 顶部页码角标 */
 .heroTop {
   position: absolute;
   top: 16px;
@@ -301,25 +194,16 @@
   z-index: 3;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-2);
   pointer-events: none;
 }
 
-.heroBadges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.heroBadge,
-.heroCounter {
+.heroCounter,
+.heroCounterGroup {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   height: 28px;
-  padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 999px;
   background: rgba(12, 18, 30, 0.42);
@@ -331,18 +215,80 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-.heroBadge[data-today='true'] {
-  border-color: rgba(185, 221, 255, 0.48);
-  background: rgba(14, 30, 52, 0.56);
-  font-weight: 600;
+.heroCounter {
+  padding: 0 12px;
 }
 
-.todayDot {
-  width: 7px;
-  height: 7px;
+.heroCounterGroup {
+  padding: 0 12px 0 4px;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.autoplayToggle {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  background: #67e8f9;
-  box-shadow: 0 0 8px rgba(103, 232, 249, 0.85);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease-out,
+    transform 180ms cubic-bezier(0.26, 1.24, 0.44, 1);
+}
+
+.autoplayToggle svg {
+  width: 13px;
+  height: 13px;
+}
+
+.autoplayToggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.autoplayToggle:active {
+  transform: scale(0.9);
+}
+
+.autoplayToggle:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+.heroCounterDivider {
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.heroCounterText {
+  line-height: 1;
+}
+
+.carouselProgress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  height: 2.5px;
+  background: linear-gradient(90deg, rgba(185, 221, 255, 0.72), rgba(255, 255, 255, 0.92));
+  transform-origin: left center;
+  pointer-events: none;
+  animation: carouselProgressFill linear forwards;
+}
+
+@keyframes carouselProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 /* 左右切图圆形玻璃按钮 */
@@ -875,8 +821,10 @@
 }
 
 /* ==================== 减少动态效果 ==================== */
-:global(:root[data-motion='reduced']) .ambientImage,
+:global(:root[data-motion='reduced']) .heroTrack,
 :global(:root[data-motion='reduced']) .heroImage,
+:global(:root[data-motion='reduced']) .autoplayToggle,
+:global(:root[data-motion='reduced']) .carouselProgress,
 :global(:root[data-motion='reduced']) .stageNav,
 :global(:root[data-motion='reduced']) .heroIconAction,
 :global(:root[data-motion='reduced']) .heroActionPill,
@@ -890,8 +838,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :global(:root[data-motion='system']) .ambientImage,
+  :global(:root[data-motion='system']) .heroTrack,
   :global(:root[data-motion='system']) .heroImage,
+  :global(:root[data-motion='system']) .autoplayToggle,
+  :global(:root[data-motion='system']) .carouselProgress,
   :global(:root[data-motion='system']) .stageNav,
   :global(:root[data-motion='system']) .heroIconAction,
   :global(:root[data-motion='system']) .heroActionPill,

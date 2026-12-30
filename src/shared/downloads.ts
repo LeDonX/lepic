@@ -13,8 +13,8 @@ export const DOWNLOAD_STATUSES = [
 
 export type DownloadStatus = (typeof DOWNLOAD_STATUSES)[number];
 
-/** 02 §7.2：暂停可恢复、失败可重试；取消会删除任务与文件，不是状态流转 */
-export const DOWNLOAD_ACTIONS = ['pause', 'resume', 'cancel', 'retry'] as const;
+/** 02 §7.2：暂停可恢复、失败可重试、已完成可重新下载；取消会删除任务与文件，不是状态流转 */
+export const DOWNLOAD_ACTIONS = ['pause', 'resume', 'cancel', 'retry', 'redownload'] as const;
 
 export type DownloadAction = (typeof DOWNLOAD_ACTIONS)[number];
 
@@ -34,6 +34,8 @@ export interface DownloadTask {
   error: string | null;
   createdAt: number;
   updatedAt: number;
+  /** 可选预览图 URL（由 `posts` 缓存表关联提供，用于未落盘前展示缩略图） */
+  previewUrl?: string;
 }
 
 /** 03 §7 / DR-037：入队携带模板，模板在入队时渲染，缺失时用默认模板 */
@@ -63,6 +65,11 @@ export interface DownloadControlInput {
 
 /** DR-043：下载页“打开所在文件夹”，按任务 id 定位本地文件 */
 export interface DownloadRevealInput {
+  taskId: string;
+}
+
+/** 下载页“打开图片”，按任务 id 使用系统默认程序打开本地文件 */
+export interface DownloadOpenInput {
   taskId: string;
 }
 
@@ -206,6 +213,8 @@ export function canApplyAction(status: DownloadStatus, action: DownloadAction): 
       return status === 'paused';
     case 'retry':
       return status === 'failed';
+    case 'redownload':
+      return status === 'done';
     case 'cancel':
       return status !== 'done';
     default:
@@ -224,6 +233,7 @@ export function statusAfterAction(
       return 'paused';
     case 'resume':
     case 'retry':
+    case 'redownload':
       return 'queued';
     default:
       return null;
@@ -376,7 +386,9 @@ export function applyDownloadProgress(
     status: event.status,
     bytesDone: event.bytesDone,
     bytesTotal: event.bytesTotal,
-    error: event.error
+    error: event.error,
+    // 重新下载完成时刷新 updatedAt，让下载页缩略图 URL 自动穿透缓存与旧失败状态
+    updatedAt: event.status === 'done' && current.status !== 'done' ? Date.now() : current.updatedAt
   };
   return next;
 }
@@ -395,6 +407,13 @@ export function downloadProgressRatio(
 export function downloadTaskTitle(task: Pick<DownloadTask, 'destPath' | 'postId'>): string {
   const name = task.destPath.split(/[/\\]/).pop() ?? '';
   return name !== '' ? name : `#${task.postId}`;
+}
+
+/** 任务文件扩展名（大写，如 PNG / JPG / WEBP），无扩展名时返回空串 */
+export function downloadFileExtension(task: Pick<DownloadTask, 'destPath'>): string {
+  const name = task.destPath.split(/[/\\]/).pop() ?? '';
+  const match = /\.([a-z0-9]{1,5})$/i.exec(name);
+  return match?.[1] !== undefined ? match[1].toUpperCase() : '';
 }
 
 /** 字节大小展示：保留一位小数，单位最多到 GB */

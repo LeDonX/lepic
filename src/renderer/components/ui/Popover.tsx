@@ -1,3 +1,4 @@
+import { syncScrollEdgeFade } from '@renderer/hooks/useEdgeFade';
 import { type ReactElement, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -31,6 +32,7 @@ export function Popover({
   initialFocus = true
 }: PopoverProps): ReactElement | null {
   const popoverRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
 
   useLayoutEffect(() => {
@@ -39,8 +41,9 @@ export function Popover({
 
   useLayoutEffect(() => {
     const panel = popoverRef.current;
+    const scroller = scrollRef.current;
     const anchor = anchorRef.current;
-    if (!open || !panel || !anchor) return;
+    if (!open || !panel || !scroller || !anchor) return;
 
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : anchor;
@@ -63,19 +66,22 @@ export function Popover({
       panel.style.maxWidth = `${Math.min(420, width)}px`;
       // 至少与触发按钮同宽，内容更长时按内容自然撑开
       panel.style.minWidth = `${Math.ceil(rect.width)}px`;
-      const natural = panel.scrollHeight;
+      const panelBorderStyle = getComputedStyle(panel);
+      const borderInset =
+        (parseFloat(panelBorderStyle.borderTopWidth) || 0) +
+        (parseFloat(panelBorderStyle.borderBottomWidth) || 0);
+      const natural = scroller.scrollHeight + borderInset;
       const placeBelow = natural <= belowSpace || belowSpace >= aboveSpace;
       const sideSpace = placeBelow ? belowSpace : aboveSpace;
       let maxHeight = Math.min(sideSpace, height * 0.42);
-      const option = panel.querySelector<HTMLElement>('[role="option"]');
+      const option = scroller.querySelector<HTMLElement>('[role="option"]');
       const rowHeight = option ? option.offsetHeight : 0;
       if (rowHeight > 0) {
-        const style = getComputedStyle(panel);
+        const style = getComputedStyle(scroller);
         const inset =
           (parseFloat(style.paddingTop) || 0) +
           (parseFloat(style.paddingBottom) || 0) +
-          (parseFloat(style.borderTopWidth) || 0) +
-          (parseFloat(style.borderBottomWidth) || 0);
+          borderInset;
         const gap = parseFloat(style.rowGap || style.gap) || 0;
         const step = rowHeight + gap;
         if (maxHeight >= inset + rowHeight) {
@@ -91,6 +97,10 @@ export function Popover({
       const left = Math.max(leftEdge, Math.min(rect.left, leftEdge + width - panelWidth));
       panel.style.left = `${left}px`;
       panel.style.top = `${Math.max(topEdge, Math.min(top, topEdge + height - panelHeight))}px`;
+      syncScrollEdgeFade(scroller);
+    };
+    const onInnerScroll = () => {
+      syncScrollEdgeFade(scroller);
     };
     const isTopmost = () => openPopovers[openPopovers.length - 1] === panel;
     const onPointerDown = (event: PointerEvent) => {
@@ -134,6 +144,7 @@ export function Popover({
     };
 
     reposition();
+    scroller.addEventListener('scroll', onInnerScroll, { passive: true });
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', onFocusOut, true);
@@ -154,6 +165,7 @@ export function Popover({
 
     return () => {
       disposed = true;
+      scroller.removeEventListener('scroll', onInnerScroll);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
@@ -179,16 +191,19 @@ export function Popover({
   if (!open) return null;
 
   return createPortal(
-    <div
-      ref={popoverRef}
-      id={id}
-      role={role}
-      aria-labelledby={labelledBy}
-      aria-label={ariaLabel}
-      tabIndex={-1}
-      className={[styles.popover, className].filter(Boolean).join(' ')}
-    >
-      {children}
+    <div ref={popoverRef} className={styles.popover}>
+      <div
+        ref={scrollRef}
+        id={id}
+        role={role}
+        aria-labelledby={labelledBy}
+        aria-label={ariaLabel}
+        tabIndex={-1}
+        data-scrollbar="popover"
+        className={[styles.popoverScroll, className].filter(Boolean).join(' ')}
+      >
+        {children}
+      </div>
     </div>,
     document.body
   );

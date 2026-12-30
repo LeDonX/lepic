@@ -208,6 +208,17 @@ export function createDownloadQueue(options: DownloadQueueOptions): DownloadQueu
         void tick();
         return { taskId: task.id, status: 'queued' };
       }
+      case 'redownload': {
+        // DR-050：已完成任务重新下载，丢弃旧分片并从头入队，完成后覆盖目标文件
+        try {
+          rmSync(`${task.destPath}.part`, { force: true });
+        } catch {
+          // 旧目录可能已不可用，忽略清理失败，由 run() 触发目录修复或报错
+        }
+        setStatus(task.id, 'queued', null, { done: 0, total: task.bytesTotal });
+        void tick();
+        return { taskId: task.id, status: 'queued' };
+      }
       case 'cancel': {
         const running = active.get(task.id);
         if (running !== undefined) {

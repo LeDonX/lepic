@@ -48,6 +48,7 @@ export function SegmentedControl<Value extends string>({
   'aria-label': label
 }: SegmentedControlProps<Value>): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
+  const thumbLayerRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Partial<Record<Value, HTMLButtonElement | null>>>({});
   const hasMeasuredRef = useRef(false);
@@ -63,8 +64,10 @@ export function SegmentedControl<Value extends string>({
     const activeButton = itemRefs.current[value];
     if (!root || !thumb || !activeButton) return;
 
-    thumb.style.setProperty('--thumb-x', `${activeButton.offsetLeft}px`);
-    thumb.style.setProperty('--thumb-y', `${activeButton.offsetTop}px`);
+    const originX = thumbLayerRef.current?.offsetLeft ?? 0;
+    const originY = thumbLayerRef.current?.offsetTop ?? 0;
+    thumb.style.setProperty('--thumb-x', `${activeButton.offsetLeft - originX}px`);
+    thumb.style.setProperty('--thumb-y', `${activeButton.offsetTop - originY}px`);
     thumb.style.setProperty('--thumb-w', `${activeButton.offsetWidth}px`);
     thumb.style.setProperty('--thumb-h', `${activeButton.offsetHeight}px`);
 
@@ -150,7 +153,7 @@ export function SegmentedControl<Value extends string>({
     const thumb = thumbRef.current;
     if (!root || !thumb) return;
     const rootRect = root.getBoundingClientRect();
-    const localX = clientX - rootRect.left;
+    const localX = clientX - rootRect.left - root.clientLeft;
     const first = session.metrics[0];
     if (!first) return;
 
@@ -161,8 +164,9 @@ export function SegmentedControl<Value extends string>({
     const x = Math.max(session.minX, Math.min(localX - session.grabOffset, maxX));
     const thumbCenter = x + thumbWidth / 2;
     const matched = findClosestOption(thumbCenter, session.metrics);
+    const originX = thumbLayerRef.current?.offsetLeft ?? 0;
 
-    thumb.style.setProperty('--thumb-x', `${x}px`);
+    thumb.style.setProperty('--thumb-x', `${x - originX}px`);
     thumb.style.setProperty('--thumb-w', `${thumbWidth}px`);
 
     if (matched && matched.value !== session.targetValue) {
@@ -221,7 +225,7 @@ export function SegmentedControl<Value extends string>({
     const first = metrics[0]!;
     const last = metrics[metrics.length - 1]!;
     const rootRect = root.getBoundingClientRect();
-    const localX = event.clientX - rootRect.left;
+    const localX = event.clientX - rootRect.left - root.clientLeft;
     const pressedActive =
       localX >= activeButton.offsetLeft &&
       localX <= activeButton.offsetLeft + activeButton.offsetWidth;
@@ -282,7 +286,9 @@ export function SegmentedControl<Value extends string>({
       onPointerCancel={handlePointerCancel}
       onLostPointerCapture={() => endDrag(false)}
     >
-      <div ref={thumbRef} className={styles.thumb} aria-hidden="true" />
+      <div ref={thumbLayerRef} className={styles.thumbLayer} aria-hidden="true">
+        <div ref={thumbRef} className={styles.thumb} />
+      </div>
       {options.map((option) => (
         <button
           key={option.value}

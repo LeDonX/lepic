@@ -1,5 +1,6 @@
 import { IconButton } from '@renderer/components/ui/Button';
 import { Icon } from '@renderer/components/ui/Icon';
+import { useScrollEdgeFade } from '@renderer/hooks/useEdgeFade';
 import type { AnySiteId } from '@shared/constants';
 import type { TagSuggestion } from '@shared/models';
 import { activeToken, replaceActiveToken, suggestPrefix } from '@shared/tags';
@@ -45,6 +46,8 @@ export function SearchBar({
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const timerRef = useRef<number | null>(null);
+  const suggestListRef = useRef<HTMLUListElement>(null);
+  const historyListRef = useRef<HTMLUListElement>(null);
   // 请求序号用于丢弃过期联想结果，避免快速输入时旧响应覆盖新结果
   const requestSeq = useRef(0);
 
@@ -167,6 +170,9 @@ export function SearchBar({
     chips.length === 0;
   const showOverlay = showSuggestions || showHistory;
 
+  useScrollEdgeFade(suggestListRef, showSuggestions, suggestions.length);
+  useScrollEdgeFade(historyListRef, showHistory, history.length);
+
   return (
     <form className="search-bar" onSubmit={handleSubmit}>
       <div className="search-bar__field">
@@ -256,32 +262,40 @@ export function SearchBar({
           </div>
 
           {showSuggestions ? (
-            <ul className="tag-suggest" role="listbox" aria-label="标签联想">
-              {suggestions.map((suggestion, index) => (
-                <li
-                  className="tag-suggest__option"
-                  key={suggestion.name}
-                  role="option"
-                  aria-selected={index === highlight}
-                >
-                  <button
-                    type="button"
-                    className="tag-suggest__item"
-                    // 阻止按下时输入框失焦，保证点击能落在选项上
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                    }}
-                    onClick={() => {
-                      selectSuggestion(suggestion);
-                    }}
+            <div className="tag-suggest-shell">
+              <ul
+                ref={suggestListRef}
+                className="tag-suggest"
+                data-scrollbar="popover"
+                role="listbox"
+                aria-label="标签联想"
+              >
+                {suggestions.map((suggestion, index) => (
+                  <li
+                    className="tag-suggest__option"
+                    key={suggestion.name}
+                    role="option"
+                    aria-selected={index === highlight}
                   >
-                    <span className="tag-suggest__name">{suggestion.name}</span>
-                    <span className="tag-suggest__type">{suggestion.type}</span>
-                    <span className="tag-suggest__count">{suggestion.count}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    <button
+                      type="button"
+                      className="tag-suggest__item"
+                      // 阻止按下时输入框失焦，保证点击能落在选项上
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                      }}
+                      onClick={() => {
+                        selectSuggestion(suggestion);
+                      }}
+                    >
+                      <span className="tag-suggest__name">{suggestion.name}</span>
+                      <span className="tag-suggest__type">{suggestion.type}</span>
+                      <span className="tag-suggest__count">{suggestion.count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
 
           {showHistory ? (
@@ -321,7 +335,13 @@ export function SearchBar({
                   清空
                 </button>
               </div>
-              <ul className="search-history__list" role="listbox" aria-label="搜索历史">
+              <ul
+                ref={historyListRef}
+                className="search-history__list"
+                data-scrollbar="popover"
+                role="listbox"
+                aria-label="搜索历史"
+              >
                 {history.map((item, index) => (
                   <li
                     className="search-history__item"

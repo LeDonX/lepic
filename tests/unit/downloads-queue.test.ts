@@ -1333,4 +1333,47 @@ describe('下载队列（TC-30）', () => {
     expect(existsSync(finishedPath)).toBe(true);
     expect(existsSync(`${pendingPath}.part`)).toBe(false);
   });
+
+  it('已完成任务通过 control redownload 重新排队并覆盖下载（含源文件丢失场景）', async () => {
+    const store = createMemoryStore();
+    const content = new Uint8Array([1, 2, 3, 4, 5, 6]);
+    const destPath = join(directory, 'missing-then-restored.jpg');
+    writeFileSync(`${destPath}.part`, new Uint8Array([9, 9]));
+
+    store.create({
+      id: 'done-1',
+      site: 'yande',
+      postId: 68,
+      url: 'https://files.yande.re/image/68.jpg',
+      md5: null,
+      destPath,
+      bytesTotal: content.byteLength,
+      now: 1
+    });
+    store.setStatus('done-1', 'done', null, { done: content.byteLength, total: content.byteLength }, 2);
+
+    const queue = createDownloadQueue({
+      store,
+      transport: async () => ({
+        ok: true,
+        status: 200,
+        headers: {
+          get: (name) =>
+            name.toLowerCase() === 'content-length' ? String(content.byteLength) : null
+        },
+        body: null,
+        arrayBuffer: async () => content.slice().buffer as ArrayBuffer
+      }),
+      destinationDir: directory,
+      concurrency: 1
+    });
+
+    expect(queue.control({ taskId: 'done-1', action: 'redownload' })).toEqual({
+      taskId: 'done-1',
+      status: 'queued'
+    });
+    await waitFor(() => statusOf(store, 'done-1') === 'done');
+    expect(existsSync(destPath)).toBe(true);
+    expect(existsSync(`${destPath}.part`)).toBe(false);
+  });
 });

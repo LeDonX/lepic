@@ -6,6 +6,7 @@ import type {
   DownloadControlResult,
   DownloadEnqueueInput,
   DownloadEnqueueResult,
+  DownloadOpenInput,
   DownloadProgressEvent,
   DownloadRemoveInput,
   DownloadRemoveResult,
@@ -49,6 +50,7 @@ export const IPC_CHANNELS = {
   followsUpdated: 'follows:updated',
   downloadsEnqueue: 'downloads:enqueue',
   downloadsControl: 'downloads:control',
+  downloadsOpen: 'downloads:open',
   downloadsReveal: 'downloads:reveal',
   downloadsDelete: 'downloads:delete',
   downloadsClear: 'downloads:clear',
@@ -257,6 +259,8 @@ export interface BooruApi {
   onFollowsUpdated(listener: (event: FollowsUpdatedEvent) => void): () => void;
   enqueueDownloads(input: DownloadEnqueueInput): Promise<Result<DownloadEnqueueResult>>;
   controlDownload(input: DownloadControlInput): Promise<Result<DownloadControlResult>>;
+  /** 下载页：使用系统默认程序打开已下载文件 */
+  openDownload(input: DownloadOpenInput): Promise<Result<null>>;
   /** DR-043：在系统文件管理器中打开任务所在文件夹并选中文件 */
   revealDownload(input: DownloadRevealInput): Promise<Result<null>>;
   /** DR-044：删除单个任务；不传 deleteFile 时只检查文件是否存在 */

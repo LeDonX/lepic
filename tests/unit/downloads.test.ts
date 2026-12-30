@@ -38,6 +38,9 @@ describe('下载状态机（02 §7.2）', () => {
     expect(canApplyAction('paused', 'resume')).toBe(true);
     expect(canApplyAction('failed', 'retry')).toBe(true);
     expect(canApplyAction('queued', 'retry')).toBe(false);
+    expect(canApplyAction('done', 'redownload')).toBe(true);
+    expect(canApplyAction('failed', 'redownload')).toBe(false);
+    expect(canApplyAction('downloading', 'redownload')).toBe(false);
     expect(canApplyAction('done', 'cancel')).toBe(false);
     expect(canApplyAction('queued', 'cancel')).toBe(true);
   });
