@@ -15,7 +15,7 @@ const FEATURED_TYPES: readonly TagType[] = ['artist', 'character', 'copyright'];
 
 export interface TagListProps {
   tags: readonly PostTag[];
-  onTagSearch(name: string, type?: TagType): void;
+  onTagSearch?(name: string, type?: TagType): void;
 }
 
 /**
@@ -45,6 +45,15 @@ export function TagList({ tags, onTagSearch }: TagListProps): ReactElement {
 
   const renderTagPill = (tag: PostTag, type: TagType): ReactElement => {
     const label = TAG_TYPE_LABELS[type];
+    if (onTagSearch === undefined) {
+      return (
+        <li key={`${type}:${tag.name}`} className={styles.tagRow} data-type={type}>
+          <span className={styles.tagItem} title={`${tag.name}（${label}）`}>
+            <span className={styles.tagName}>{tag.name}</span>
+          </span>
+        </li>
+      );
+    }
     return (
       <li key={`${type}:${tag.name}`} className={styles.tagRow} data-type={type}>
         <button

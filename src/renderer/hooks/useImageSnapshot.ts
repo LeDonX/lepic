@@ -1,5 +1,5 @@
 import { createImageStore, type ImageSnapshot, type ImageStore } from '@renderer/image-store';
-import { buildImageProtocolUrl } from '@shared/image-protocol';
+import { buildImageProtocolUrl, IMAGE_PROTOCOL_SCHEME } from '@shared/image-protocol';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 export type ImageSnapshotState = ImageSnapshot & {
@@ -10,12 +10,16 @@ export type ImageSnapshotState = ImageSnapshot & {
 
 let imageStore: ImageStore | null = null;
 
+function resolveStreamUrl(url: string, requestId: string): string {
+  return url.startsWith(`${IMAGE_PROTOCOL_SCHEME}:`) ? url : buildImageProtocolUrl(url, requestId);
+}
+
 /** 渲染层单例；延迟创建，避免测试环境在 import 阶段访问 window（05 §2） */
 function getImageStore(): ImageStore {
   if (imageStore === null) {
     imageStore = createImageStore({
       api: window.booru,
-      buildStreamUrl: buildImageProtocolUrl
+      buildStreamUrl: resolveStreamUrl
     });
   }
   return imageStore;

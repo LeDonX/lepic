@@ -11,7 +11,7 @@ import {
 import { buildDownloadPreviewUrl } from '@shared/image-protocol';
 import { SITE_LABELS } from '@shared/sites';
 import type { ReactElement } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { DownloadCoverIllustration } from './DownloadCoverIllustration';
 import { ProgressBar } from './ProgressBar';
@@ -25,8 +25,8 @@ export interface TaskRowProps {
   /** 点击打开时主进程确认文件已不存在/被移动 */
   fileMissing?: boolean;
   onAction(task: DownloadTask, action: DownloadAction): void;
-  /** 使用系统默认程序打开已下载文件 */
-  onOpen(task: DownloadTask): void;
+  /** 打开首页同款图片浏览器，传入缩略图按钮作为墨水展开起点 */
+  onOpen(task: DownloadTask, source?: HTMLButtonElement): void;
   /** DR-043：打开任务所在文件夹并选中文件 */
   onReveal(task: DownloadTask): void;
   /** DR-044：删除任务（文件存在时由页面询问删文件还是只删记录） */
@@ -96,6 +96,7 @@ export function TaskRow({
 }: TaskRowProps): ReactElement {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const thumbButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const title = displayTaskTitle(task);
   const ext = downloadFileExtension(task);
@@ -166,11 +167,12 @@ export function TaskRow({
 
   const previewElement = canOpen ? (
     <button
+      ref={thumbButtonRef}
       type="button"
       className={styles.thumbButton}
       aria-label={`打开图片 ${SITE_LABELS[task.site]} ${title}`}
-      title="点击全屏预览"
-      onClick={() => onOpen(task)}
+      title="点击预览"
+      onClick={(event) => onOpen(task, event.currentTarget)}
     >
       {previewInner}
     </button>
@@ -197,8 +199,8 @@ export function TaskRow({
             <button
               type="button"
               className={styles.titleButton}
-              title={`点击打开：${task.destPath}`}
-              onClick={() => onOpen(task)}
+              title={`点击预览：${task.destPath}`}
+              onClick={(event) => onOpen(task, thumbButtonRef.current ?? event.currentTarget)}
             >
               {title}
             </button>
@@ -248,8 +250,8 @@ export function TaskRow({
               className={styles.primaryAction}
               data-action="open"
               disabled={busy}
-              title="全屏预览"
-              onClick={() => onOpen(task)}
+              title="预览图片"
+              onClick={(event) => onOpen(task, thumbButtonRef.current ?? event.currentTarget)}
             >
               <Icon name="external" />
               <span>打开</span>

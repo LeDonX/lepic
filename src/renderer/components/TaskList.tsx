@@ -9,7 +9,7 @@ export interface TaskListProps {
   busyId: string | null;
   missingIds: ReadonlySet<string>;
   onAction(task: DownloadTask, action: DownloadAction): void;
-  onOpen(task: DownloadTask): void;
+  onOpen(task: DownloadTask, source?: HTMLButtonElement): void;
   onReveal(task: DownloadTask): void;
   onDelete(task: DownloadTask): void;
 }

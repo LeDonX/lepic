@@ -31,7 +31,7 @@ export interface DetailInfoPanelProps {
   expanded: boolean;
   post: Post;
   panelRef?: Ref<HTMLElement>;
-  onTagSearch(name: string, type?: TagType): void;
+  onTagSearch?(name: string, type?: TagType): void;
 }
 
 /**

@@ -133,8 +133,8 @@ interface SpringAxis {
   damping: number;
 }
 
-const ENGAGE_SPRING_X: SpringAxis = { stiffness: 360, damping: 27 };
-const ENGAGE_SPRING_Y: SpringAxis = { stiffness: 235, damping: 22.5 };
+const ENGAGE_SPRING_X: SpringAxis = { stiffness: 460, damping: 33 };
+const ENGAGE_SPRING_Y: SpringAxis = { stiffness: 340, damping: 29 };
 const RETURN_SPRING_X: SpringAxis = { stiffness: 175, damping: 19.5 };
 const RETURN_SPRING_Y: SpringAxis = { stiffness: 215, damping: 21.5 };
 const SCALE_ENGAGE_SPRING: SpringAxis = { stiffness: 320, damping: 24 };

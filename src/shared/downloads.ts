@@ -1,5 +1,5 @@
 import type { AnySiteId } from '@shared/constants';
-import type { Post } from '@shared/models';
+import type { Post, PostTag, Rating } from '@shared/models';
 
 /** 02 §7.2 / 03 §6.1：任务状态，`verifying` 在 T-23 只做状态流转，md5 校验由 T-25 接入 */
 export const DOWNLOAD_STATUSES = [
@@ -17,6 +17,20 @@ export type DownloadStatus = (typeof DOWNLOAD_STATUSES)[number];
 export const DOWNLOAD_ACTIONS = ['pause', 'resume', 'cancel', 'retry', 'redownload'] as const;
 
 export type DownloadAction = (typeof DOWNLOAD_ACTIONS)[number];
+
+/** 下载任务关联的 `posts` 缓存元数据，供下载页打开首页同款查看器（`DetailOverlay`）使用 */
+export interface DownloadTaskPostMeta {
+  sampleUrl: string;
+  fileUrl: string;
+  width: number;
+  height: number;
+  fileSize: number;
+  rating: Rating;
+  score: number;
+  tags: PostTag[];
+  createdAt: number;
+  source?: string;
+}
 
 /** 03 §6.1 的 `download_tasks` 一行；时间统一 epoch 毫秒（05 §7） */
 export interface DownloadTask {
@@ -36,6 +50,8 @@ export interface DownloadTask {
   updatedAt: number;
   /** 可选预览图 URL（由 `posts` 缓存表关联提供，用于未落盘前展示缩略图） */
   previewUrl?: string;
+  /** 可选作品元数据快照（由 `posts` 缓存表关联提供，用于查看器信息面板） */
+  postMeta?: DownloadTaskPostMeta;
 }
 
 /** 03 §7 / DR-037：入队携带模板，模板在入队时渲染，缺失时用默认模板 */

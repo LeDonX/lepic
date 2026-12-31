@@ -1,8 +1,9 @@
 import type { SqlDatabase } from '@main/storage/db';
 import type { AnySiteId } from '@shared/constants';
 import { isAnySiteId } from '@shared/constants';
-import type { DownloadStatus, DownloadTask } from '@shared/downloads';
-import type { Post } from '@shared/models';
+import type { DownloadStatus, DownloadTask, DownloadTaskPostMeta } from '@shared/downloads';
+import { type Post, type PostTag, type Rating, RATINGS } from '@shared/models';
+import { z } from 'zod';
 
 /** 02 §7.2 / 03 §6.1：`download_tasks` 的读写，队列只通过本模块改状态 */
 export interface DownloadsStore {
@@ -62,6 +63,64 @@ interface TaskRow {
   created_at: number | null;
   updated_at: number | null;
   preview_url?: string | null;
+  sample_url?: string | null;
+  file_url?: string | null;
+  width?: number | null;
+  height?: number | null;
+  file_size?: number | null;
+  rating?: string | null;
+  score?: number | null;
+  tags_json?: string | null;
+  post_created_at?: number | null;
+  source?: string | null;
+}
+
+const TagsSchema = z.array(z.object({ name: z.string(), type: z.string() }));
+
+function isRating(value: string | null | undefined): value is Rating {
+  return value !== null && value !== undefined && (RATINGS as readonly string[]).includes(value);
+}
+
+function parseTags(raw: string | null | undefined): PostTag[] {
+  if (raw === null || raw === undefined || raw === '') return [];
+  try {
+    const parsed = TagsSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
+function toPostMeta(row: TaskRow): DownloadTaskPostMeta | undefined {
+  const hasJoinedRow =
+    row.sample_url !== undefined ||
+    row.file_url !== undefined ||
+    row.width !== undefined ||
+    row.height !== undefined ||
+    row.tags_json !== undefined;
+  if (!hasJoinedRow) return undefined;
+  if (
+    row.sample_url === null &&
+    row.file_url === null &&
+    row.width === null &&
+    row.height === null &&
+    row.tags_json === null
+  ) {
+    return undefined;
+  }
+  const source = typeof row.source === 'string' && row.source.trim() !== '' ? row.source.trim() : undefined;
+  return {
+    sampleUrl: row.sample_url ?? '',
+    fileUrl: row.file_url ?? '',
+    width: row.width ?? 0,
+    height: row.height ?? 0,
+    fileSize: row.file_size ?? 0,
+    rating: isRating(row.rating) ? row.rating : 'safe',
+    score: row.score ?? 0,
+    tags: parseTags(row.tags_json),
+    createdAt: row.post_created_at ?? row.created_at ?? 0,
+    ...(source !== undefined ? { source } : {})
+  };
 }
 
 const STATUSES: readonly string[] = [
@@ -87,6 +146,7 @@ function toTask(row: TaskRow): DownloadTask {
     typeof row.preview_url === 'string' && row.preview_url.trim() !== ''
       ? row.preview_url.trim()
       : undefined;
+  const postMeta = toPostMeta(row);
   return {
     id: row.id,
     site: toSite(row.site),
@@ -101,14 +161,25 @@ function toTask(row: TaskRow): DownloadTask {
     error: row.error,
     createdAt: row.created_at ?? 0,
     updatedAt: row.updated_at ?? 0,
-    ...(previewUrl !== undefined ? { previewUrl } : {})
+    ...(previewUrl !== undefined ? { previewUrl } : {}),
+    ...(postMeta !== undefined ? { postMeta } : {})
   };
 }
 
 const SELECT_COLUMNS = `
   d.id, d.site, d.post_id, d.url, d.md5, d.dest_path, d.status,
   d.bytes_done, d.bytes_total, d.retries, d.error, d.created_at, d.updated_at,
-  p.preview_url AS preview_url
+  p.preview_url AS preview_url,
+  p.sample_url AS sample_url,
+  p.file_url AS file_url,
+  p.width AS width,
+  p.height AS height,
+  p.file_size AS file_size,
+  p.rating AS rating,
+  p.score AS score,
+  p.tags_json AS tags_json,
+  p.created_at AS post_created_at,
+  p.source AS source
 `;
 
 const UPSERT_PREVIEW_SQL = `
@@ -218,7 +289,7 @@ export function createDownloadsStore(database: SqlDatabase): DownloadsStore {
     cachePostPreviews(posts) {
       const now = Date.now();
       for (const post of posts) {
-        if (post.previewUrl.trim() === '') continue;
+        if (!post.previewUrl.trim().startsWith('https://')) continue;
         upsertPreviewStmt.run(
           post.site,
           post.id,

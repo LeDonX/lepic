@@ -12,6 +12,8 @@ import {
   computeNavTargets,
   fitContentSize,
   formatFileSize,
+  type NavButtonTarget,
+  type NavTargetsResult,
   resetViewerTransform,
   stepIndex,
   stepZoom,
@@ -20,7 +22,11 @@ import {
   type ViewerTransform,
   zoomAtPoint
 } from '@shared/viewer';
-import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactElement
+} from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -58,7 +64,12 @@ export interface DetailOverlayProps {
   onToggleFavorite: ToggleFavorite;
   onIndexChange(index: number): void;
   onClose(): void;
-  onTagSearch(name: string, type?: TagType): void;
+  onTagSearch?(name: string, type?: TagType): void;
+  /** 可选：覆盖查看器缩略图 / 主图地址（下载页用于直接读取本地文件而不污染 Post 快照） */
+  getPreviewUrl?(post: Post): string | null;
+  getSampleUrl?(post: Post): string;
+  /** 可选：主图加载失败回调（下载页用于同步源文件缺失状态） */
+  onImageError?(post: Post): void;
 }
 
 interface ImageLoadErrorProps {
@@ -124,13 +135,26 @@ export function DetailOverlay({
   onToggleFavorite,
   onIndexChange,
   onClose,
-  onTagSearch
+  onTagSearch,
+  getPreviewUrl,
+  getSampleUrl,
+  onImageError
 }: DetailOverlayProps): ReactElement | null {
   const post = posts[index];
   const currentSite = post?.site;
   const currentPostId = post?.id;
-  /** DR-104：查看器只加载预览图，原图仅在下载时获取 */
-  const sample = useImageSnapshot(post?.sampleUrl ?? '');
+  /** DR-104：查看器只加载预览图，原图仅在下载时获取；下载页可通过 getSampleUrl 直读本地原文件 */
+  const displaySampleUrl =
+    post === undefined ? '' : getSampleUrl !== undefined ? getSampleUrl(post) : post.sampleUrl;
+  const displayPreviewUrl =
+    post === undefined
+      ? null
+      : getPreviewUrl !== undefined
+        ? getPreviewUrl(post)
+        : post.previewUrl === ''
+          ? null
+          : post.previewUrl;
+  const sample = useImageSnapshot(displaySampleUrl);
   const [transform, setTransform] = useState<ViewerTransform>(resetViewerTransform);
   const [infoOpen, setInfoOpen] = useState(false);
   const [queuePinned, setQueuePinned] = useState(false);
@@ -149,6 +173,7 @@ export function DetailOverlay({
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const sourceRef = useRef<HTMLButtonElement | undefined>(source);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const queueSlotRef = useRef<HTMLDivElement | null>(null);
@@ -186,6 +211,13 @@ export function DetailOverlay({
     queueRect: ViewerRect | null;
     windowControlsRect: ViewerRect | null;
   } | null>(null);
+  const navPointerHandledRef = useRef(false);
+  const hoveredNavSideRef = useRef<'previous' | 'next' | null>(null);
+  const lockedNavTargetRef = useRef<{
+    side: 'previous' | 'next';
+    target: NavButtonTarget;
+  } | null>(null);
+  const lastNavTargetsRef = useRef<NavTargetsResult | null>(null);
   const imageDraggingRef = useRef(false);
 
   const variantsOpen = post !== undefined && variantMenuPostId === post.id;
@@ -261,6 +293,14 @@ export function DetailOverlay({
     };
   }, []);
 
+  const lockNavButton = useCallback((preferredSide?: 'previous' | 'next'): void => {
+    const side = preferredSide ?? hoveredNavSideRef.current;
+    if (side === null) return;
+    const target = lastNavTargetsRef.current?.[side];
+    if (target === undefined) return;
+    lockedNavTargetRef.current = { side, target };
+  }, []);
+
   const syncNavTargets = useCallback(
     (snap = false, remeasure = false): void => {
       const controller = navMotionRef.current;
@@ -273,7 +313,7 @@ export function DetailOverlay({
       if (bounds === null) return;
 
       const ctx = navContextRef.current;
-      const targets = computeNavTargets({
+      const computed = computeNavTargets({
         viewport: bounds.viewport,
         imageRect: bounds.imageRect,
         infoRect: bounds.infoRect,
@@ -286,6 +326,15 @@ export function DetailOverlay({
         canNext: ctx.canNext
       });
 
+      const locked = lockedNavTargetRef.current;
+      const targets: NavTargetsResult =
+        locked === null
+          ? computed
+          : locked.side === 'previous'
+            ? { previous: locked.target, next: computed.next }
+            : { previous: computed.previous, next: locked.target };
+
+      lastNavTargetsRef.current = targets;
       controller.setTargets(targets, { snap });
     },
     [measureNavBounds]
@@ -297,6 +346,7 @@ export function DetailOverlay({
     if (dragging) {
       if (overlay !== null) overlay.dataset['dragging'] = 'true';
       navPointerRef.current = null;
+      lockedNavTargetRef.current = null;
       if (pointerMoveRafRef.current !== null) {
         window.cancelAnimationFrame(pointerMoveRafRef.current);
         pointerMoveRafRef.current = null;
@@ -373,6 +423,25 @@ export function DetailOverlay({
     scheduleIdleTimer();
   }, [scheduleIdleTimer]);
 
+  const handleNavPointerEnter = useCallback(
+    (side: 'previous' | 'next'): void => {
+      hoveredNavSideRef.current = side;
+      handleChromePointerEnter();
+    },
+    [handleChromePointerEnter]
+  );
+
+  const handleNavPointerLeave = useCallback(
+    (side: 'previous' | 'next'): void => {
+      // 翻页后按钮可能变为禁用态并触发无位移的 pointerleave，锁定态仅在鼠标移动时解除
+      if (hoveredNavSideRef.current === side) {
+        hoveredNavSideRef.current = null;
+      }
+      handleChromePointerLeave();
+    },
+    [handleChromePointerLeave]
+  );
+
   const handleQueuePointerEnter = useCallback((): void => {
     pointerInQueueRef.current = true;
     handleChromePointerEnter();
@@ -396,6 +465,7 @@ export function DetailOverlay({
       }
 
       wakeChrome();
+      lockedNavTargetRef.current = null;
 
       if (navBoundsCacheRef.current === null) {
         measureNavBounds();
@@ -439,6 +509,8 @@ export function DetailOverlay({
 
   const handleOverlayPointerLeave = useCallback((): void => {
     navPointerRef.current = null;
+    hoveredNavSideRef.current = null;
+    lockedNavTargetRef.current = null;
     pointerInChromeRef.current = false;
     if (pointerMoveRafRef.current !== null) {
       window.cancelAnimationFrame(pointerMoveRafRef.current);
@@ -451,23 +523,48 @@ export function DetailOverlay({
   }, [scheduleQueueHide, syncNavTargets]);
 
   useLayoutEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
+
+  // 入场墨水展开仅在查看器挂载时执行一次，避免切图或父级重渲染重新触发开合动画
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
     document.documentElement.dataset['detailOpen'] = 'true';
     const backdrop = backdropRef.current;
-    const transition = createInkTransition(dialog, source);
+    const transition = createInkTransition(dialog, sourceRef.current);
     if (transition !== null) {
-      animationRef.current = dialog.animate(transition.dialogOpen, {
+      const dialogAnim = dialog.animate(transition.dialogOpen, {
         duration: INK_OPEN_DURATION_MS,
         easing: INK_OPEN_EASING,
         fill: 'backwards'
       });
+      animationRef.current = dialogAnim;
+      void dialogAnim.finished.then(
+        () => {
+          if (animationRef.current === dialogAnim) {
+            dialogAnim.cancel();
+            animationRef.current = null;
+          }
+        },
+        () => undefined
+      );
       if (backdrop !== null) {
-        backdropAnimationRef.current = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+        const backdropAnim = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
           duration: INK_OPEN_DURATION_MS,
           easing: INK_OPEN_EASING,
           fill: 'backwards'
         });
+        backdropAnimationRef.current = backdropAnim;
+        void backdropAnim.finished.then(
+          () => {
+            if (backdropAnimationRef.current === backdropAnim) {
+              backdropAnim.cancel();
+              backdropAnimationRef.current = null;
+            }
+          },
+          () => undefined
+        );
       }
     }
     dialog.focus({ preventScroll: true });
@@ -478,23 +575,24 @@ export function DetailOverlay({
       backdropAnimationRef.current?.cancel();
       backdropAnimationRef.current = null;
     };
-  }, [source]);
+  }, []);
 
   const requestClose = useCallback((): void => {
     if (closingRef.current) return;
     closingRef.current = true;
     clearIdleTimer();
     clearQueueHideTimer();
+    const entrySource = sourceRef.current;
     const finish = (): void => {
       onClose();
-      source?.focus({ preventScroll: true });
+      entrySource?.focus({ preventScroll: true });
     };
     const dialog = dialogRef.current;
     if (dialog === null) {
       delete document.documentElement.dataset['detailOpen'];
       return finish();
     }
-    const transition = createInkTransition(dialog, source);
+    const transition = createInkTransition(dialog, entrySource);
     if (transition === null) {
       delete document.documentElement.dataset['detailOpen'];
       return finish();
@@ -537,7 +635,7 @@ export function DetailOverlay({
     });
     animationRef.current = animation;
     void animation.finished.then(finish, () => undefined);
-  }, [clearIdleTimer, clearQueueHideTimer, onClose, source]);
+  }, [clearIdleTimer, clearQueueHideTimer, onClose]);
 
   // 下载格式二级菜单：点击外部或按 Esc 优先收起菜单
   useEffect(() => {
@@ -694,6 +792,7 @@ export function DetailOverlay({
     const observer =
       typeof ResizeObserver !== 'undefined' && body !== null
         ? new ResizeObserver(() => {
+            lockedNavTargetRef.current = null;
             controller.resizeTrail();
             syncNavTargets(false, true);
           })
@@ -702,6 +801,7 @@ export function DetailOverlay({
       observer.observe(body);
     }
     const handleResize = (): void => {
+      lockedNavTargetRef.current = null;
       controller.resizeTrail();
       syncNavTargets(false, true);
     };
@@ -798,6 +898,7 @@ export function DetailOverlay({
           event.preventDefault();
           const target = stepIndex(index, -1, postCount);
           if (target !== null) {
+            lockNavButton();
             setTransform(resetViewerTransform());
             onIndexChange(target);
           }
@@ -807,6 +908,7 @@ export function DetailOverlay({
           event.preventDefault();
           const target = stepIndex(index, 1, postCount);
           if (target !== null) {
+            lockNavButton();
             setTransform(resetViewerTransform());
             onIndexChange(target);
           }
@@ -868,6 +970,7 @@ export function DetailOverlay({
     downloadedTask,
     handleDownload,
     index,
+    lockNavButton,
     onIndexChange,
     onToggleFavorite,
     post,
@@ -901,20 +1004,109 @@ export function DetailOverlay({
   const hideDockOnIdle =
     chromeIdle && !infoOpen && !queuePinned && !variantsOpen && !hasDownloadFeedback;
 
-  const handleSelectIndex = (target: number): void => {
+  const handleSelectIndex = (target: number, lockedSide?: 'previous' | 'next'): void => {
+    lockNavButton(lockedSide);
     setTransform(resetViewerTransform());
     setVariantMenuPostId(null);
     onIndexChange(target);
   };
 
-  const handlePrev = (): void => {
-    if (previousIndex === null) return;
-    handleSelectIndex(previousIndex);
+  const handleNavPointerDown = (
+    direction: 'previous' | 'next',
+    event: ReactPointerEvent<HTMLButtonElement>
+  ): void => {
+    const targetIndex = direction === 'previous' ? previousIndex : nextIndex;
+    if (event.button !== 0 || closingRef.current || variantsOpen || targetIndex === null) {
+      return;
+    }
+    event.stopPropagation();
+    wakeChrome();
+    navPointerHandledRef.current = true;
+    handleSelectIndex(targetIndex, direction);
   };
 
-  const handleNext = (): void => {
-    if (nextIndex === null) return;
-    handleSelectIndex(nextIndex);
+  const handleNavClick = (
+    direction: 'previous' | 'next',
+    event: ReactMouseEvent<HTMLButtonElement>
+  ): void => {
+    if (event.detail !== 0 && navPointerHandledRef.current) {
+      navPointerHandledRef.current = false;
+      return;
+    }
+    const targetIndex = direction === 'previous' ? previousIndex : nextIndex;
+    if (closingRef.current || variantsOpen || targetIndex === null) return;
+    handleSelectIndex(targetIndex, event.detail === 0 ? undefined : direction);
+  };
+
+  /**
+   * 空白留白区按下左键即刻翻页，复用 computeNavTargets 的同一套几何规则，
+   * 避免磁吸追随按钮仍在飞行、淡出唤醒瞬态或移动中丢弃 click 导致快速点击不灵敏。
+   */
+  const handleBodyPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (
+      event.button !== 0 ||
+      closingRef.current ||
+      variantsOpen ||
+      isZoomed ||
+      imageDraggingRef.current
+    ) {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      target === null ||
+      topBarRef.current?.contains(target) === true ||
+      dockRef.current?.contains(target) === true ||
+      queueSlotRef.current?.contains(target) === true ||
+      prevButtonRef.current?.contains(target) === true ||
+      nextButtonRef.current?.contains(target) === true ||
+      target.closest('button, a, input, textarea, select, [role="alert"], [role="menu"]') !== null
+    ) {
+      return;
+    }
+
+    measureNavBounds();
+    const bounds = navBoundsCacheRef.current;
+    if (bounds === null) return;
+
+    const pointer = {
+      x: event.clientX - bounds.bodyRect.left,
+      y: event.clientY - bounds.bodyRect.top
+    };
+    const targets = computeNavTargets({
+      viewport: bounds.viewport,
+      imageRect: bounds.imageRect,
+      infoRect: bounds.infoRect,
+      topBarRect: bounds.topBarRect,
+      dockRect: bounds.dockRect,
+      queueRect: bounds.queueRect,
+      windowControlsRect: bounds.windowControlsRect,
+      pointer,
+      canPrev: previousIndex !== null,
+      canNext: nextIndex !== null
+    });
+
+    const direction = targets.previous.following
+      ? 'previous'
+      : targets.next.following
+        ? 'next'
+        : null;
+    if (direction === null) return;
+
+    const targetIndex = direction === 'previous' ? previousIndex : nextIndex;
+    if (targetIndex === null) return;
+
+    event.preventDefault();
+    lastPointerRef.current = { x: event.clientX, y: event.clientY };
+    navPointerRef.current = pointer;
+    if (pointerMoveRafRef.current !== null) {
+      window.cancelAnimationFrame(pointerMoveRafRef.current);
+      pointerMoveRafRef.current = null;
+    }
+    lastNavTargetsRef.current = targets;
+    lockNavButton(direction);
+    syncNavTargets(false, false);
+    handleSelectIndex(targetIndex, direction);
   };
 
   const selectVariant = (variant: DownloadVariant): void => {
@@ -941,7 +1133,7 @@ export function DetailOverlay({
     >
       <div className={styles.backdrop} ref={backdropRef} aria-hidden="true" />
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
-        <div className={styles.body} ref={bodyRef}>
+        <div className={styles.body} ref={bodyRef} onPointerDown={handleBodyPointerDown}>
           {/* 顶部极简退出与状态胶囊（静止 2.5s 自动淡出） */}
           <div
             ref={topBarRef}
@@ -991,9 +1183,10 @@ export function DetailOverlay({
             data-following="false"
             aria-label="上一张"
             disabled={previousIndex === null}
-            onClick={handlePrev}
-            onPointerEnter={handleChromePointerEnter}
-            onPointerLeave={handleChromePointerLeave}
+            onPointerDown={(event) => handleNavPointerDown('previous', event)}
+            onClick={(event) => handleNavClick('previous', event)}
+            onPointerEnter={() => handleNavPointerEnter('previous')}
+            onPointerLeave={() => handleNavPointerLeave('previous')}
           >
             <span ref={prevSurfaceRef} className={styles.navButtonSurface} aria-hidden="true" />
             <span ref={prevIconRef} className={styles.navButtonIcon} aria-hidden="true">
@@ -1002,7 +1195,7 @@ export function DetailOverlay({
           </button>
 
           <ZoomLayer
-            previewSrc={post.previewUrl === '' ? null : post.previewUrl}
+            previewSrc={displayPreviewUrl}
             sampleSrc={sample.phase !== 'error' ? sample.objectUrl : null}
             originalSrc={null}
             contentSize={{ width: post.width, height: post.height }}
@@ -1017,7 +1210,10 @@ export function DetailOverlay({
               sample.markReady();
               syncNavTargets(false, true);
             }}
-            onImageError={sample.markError}
+            onImageError={() => {
+              sample.markError();
+              onImageError?.(post);
+            }}
             onDragStateChange={handleDragStateChange}
           >
             {showLoader ? (
@@ -1049,9 +1245,10 @@ export function DetailOverlay({
             data-following="false"
             aria-label="下一张"
             disabled={nextIndex === null}
-            onClick={handleNext}
-            onPointerEnter={handleChromePointerEnter}
-            onPointerLeave={handleChromePointerLeave}
+            onPointerDown={(event) => handleNavPointerDown('next', event)}
+            onClick={(event) => handleNavClick('next', event)}
+            onPointerEnter={() => handleNavPointerEnter('next')}
+            onPointerLeave={() => handleNavPointerLeave('next')}
           >
             <span ref={nextSurfaceRef} className={styles.navButtonSurface} aria-hidden="true" />
             <span ref={nextIconRef} className={styles.navButtonIcon} aria-hidden="true">
@@ -1071,6 +1268,7 @@ export function DetailOverlay({
               posts={posts}
               index={index}
               visible={queueVisible}
+              getPreviewUrl={getPreviewUrl}
               onSelect={handleSelectIndex}
             />
           </div>

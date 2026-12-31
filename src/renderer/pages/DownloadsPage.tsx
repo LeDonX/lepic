@@ -1,5 +1,5 @@
 import { ConfirmDialog } from '@renderer/components/ConfirmDialog';
-import { DownloadViewer } from '@renderer/components/DownloadViewer';
+import { DetailOverlay } from '@renderer/components/DetailOverlay';
 import { EmptyState } from '@renderer/components/EmptyState';
 import { ErrorState } from '@renderer/components/ErrorState';
 import { LoadingState } from '@renderer/components/LoadingState';
@@ -17,6 +17,8 @@ import {
   type DownloadTask
 } from '@shared/downloads';
 import { type AppError, createAppError } from '@shared/errors';
+import { buildDownloadPreviewUrl } from '@shared/image-protocol';
+import type { Post } from '@shared/models';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -33,6 +35,47 @@ function isActiveStatus(status: DownloadTask['status']): boolean {
   );
 }
 
+function favoriteKey(site: string, postId: number): string {
+  return `${site}:${postId}`;
+}
+
+function taskPostLookupKey(site: string, postId: number, fileUrl: string): string {
+  return `${site}:${postId}:${fileUrl}`;
+}
+
+function taskToPost(task: DownloadTask): Post {
+  const meta = task.postMeta;
+  const previewUrl =
+    task.previewUrl !== undefined && task.previewUrl.startsWith('https://') ? task.previewUrl : '';
+  const sampleUrl =
+    meta?.sampleUrl !== undefined && meta.sampleUrl.startsWith('https://')
+      ? meta.sampleUrl
+      : previewUrl;
+  return {
+    site: task.site,
+    id: task.postId,
+    md5: task.md5 ?? '',
+    previewUrl,
+    sampleUrl,
+    fileUrl: task.url,
+    width: meta?.width ?? 0,
+    height: meta?.height ?? 0,
+    fileSize: task.bytesTotal > 0 ? task.bytesTotal : (meta?.fileSize ?? 0),
+    rating: meta?.rating ?? 'safe',
+    score: meta?.score ?? 0,
+    tags: meta?.tags ?? [],
+    createdAt: meta?.createdAt ?? task.createdAt,
+    ...(meta?.source !== undefined ? { source: meta.source } : {})
+  };
+}
+
+interface DownloadViewerSession {
+  tasks: DownloadTask[];
+  posts: Post[];
+  index: number;
+  source: HTMLButtonElement | undefined;
+}
+
 /** 02 §7 / T-26：下载任务列表。数据来自 `downloads:list`，增量更新靠 `downloads:progress` */
 export function DownloadsPage(): ReactElement {
   const [tasks, setTasks] = useState<DownloadTask[]>([]);
@@ -42,7 +85,8 @@ export function DownloadsPage(): ReactElement {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [filter, setFilter] = useState<DownloadFilter>('all');
   const [missingIds, setMissingIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [viewerTaskId, setViewerTaskId] = useState<string | null>(null);
+  const [favoriteKeys, setFavoriteKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [viewer, setViewer] = useState<DownloadViewerSession | null>(null);
   const [deletePrompt, setDeletePrompt] = useState<DownloadTask | null>(null);
   const [clearPrompt, setClearPrompt] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -145,11 +189,38 @@ export function DownloadsPage(): ReactElement {
     })();
   }, []);
 
-  // 点击图片 / 打开按钮：使用与每日壁纸页同款的全屏浏览器预览
-  const handleOpen = useCallback((task: DownloadTask): void => {
-    setActionError(null);
-    setViewerTaskId(task.id);
-  }, []);
+  const orderedTasks = useMemo(() => [...tasks].reverse(), [tasks]);
+
+  const filteredTasks = useMemo(() => {
+    if (filter === 'all') return orderedTasks;
+    if (filter === 'active') return orderedTasks.filter((task) => isActiveStatus(task.status));
+    if (filter === 'done') return orderedTasks.filter((task) => task.status === 'done');
+    return orderedTasks.filter((task) => task.status === 'failed');
+  }, [filter, orderedTasks]);
+
+  const viewerTasks = useMemo(
+    () => filteredTasks.filter((task) => task.status === 'done'),
+    [filteredTasks]
+  );
+
+  // 点击图片 / 打开按钮：锁定当前已完成列表快照打开首页同款查看器，避免后台更新导致翻页时重挂载
+  const handleOpen = useCallback(
+    (task: DownloadTask, source?: HTMLButtonElement): void => {
+      setActionError(null);
+      const snapshotTasks = viewerTasks.some((item) => item.id === task.id) ? viewerTasks : [task];
+      const targetIndex = Math.max(
+        0,
+        snapshotTasks.findIndex((item) => item.id === task.id)
+      );
+      setViewer({
+        tasks: snapshotTasks,
+        posts: snapshotTasks.map(taskToPost),
+        index: targetIndex,
+        source
+      });
+    },
+    [viewerTasks]
+  );
 
   const handleMarkMissing = useCallback((taskId: string): void => {
     setMissingIds((current) => {
@@ -158,6 +229,48 @@ export function DownloadsPage(): ReactElement {
       next.add(taskId);
       return next;
     });
+  }, []);
+
+  const loadFavoritesForSites = useCallback(async (sites: readonly DownloadTask['site'][]): Promise<void> => {
+    const uniqueSites = [...new Set(sites)];
+    if (uniqueSites.length === 0) return;
+    const next = new Set<string>();
+    await Promise.all(
+      uniqueSites.map(async (site) => {
+        try {
+          const result = await window.booru.listFavorites({ site });
+          if (result.ok) {
+            for (const post of result.data.posts) {
+              next.add(favoriteKey(site, post.id));
+            }
+          }
+        } catch {
+          // 收藏状态只影响查看器星标，读取失败不阻断浏览
+        }
+      })
+    );
+    setFavoriteKeys(next);
+  }, []);
+
+  const toggleFavorite = useCallback(async (post: Post): Promise<boolean> => {
+    const key = favoriteKey(post.site, post.id);
+    try {
+      const result = await window.booru.toggleFavorite({ site: post.site, post });
+      if (!result.ok) {
+        setActionError(result.error.message);
+        return false;
+      }
+      setFavoriteKeys((current) => {
+        const next = new Set(current);
+        if (result.data.favorited) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+      return result.data.favorited;
+    } catch {
+      setActionError('收藏操作失败，请重试');
+      return false;
+    }
   }, []);
 
   // DR-043：打开任务所在文件夹；主进程按最终文件 / `.part` / 目录依次尝试
@@ -257,24 +370,66 @@ export function DownloadsPage(): ReactElement {
     return { total: tasks.length, active, paused, inProgress: active + paused, done, failed };
   }, [tasks]);
 
-  const orderedTasks = useMemo(() => [...tasks].reverse(), [tasks]);
+  const viewerTaskByPostKey = useMemo(() => {
+    const map = new Map<string, DownloadTask>();
+    if (viewer === null) return map;
+    for (const task of viewer.tasks) {
+      map.set(taskPostLookupKey(task.site, task.postId, task.url), task);
+    }
+    return map;
+  }, [viewer]);
 
-  const filteredTasks = useMemo(() => {
-    if (filter === 'all') return orderedTasks;
-    if (filter === 'active') return orderedTasks.filter((task) => isActiveStatus(task.status));
-    if (filter === 'done') return orderedTasks.filter((task) => task.status === 'done');
-    return orderedTasks.filter((task) => task.status === 'failed');
-  }, [filter, orderedTasks]);
+  const activeViewerPost = viewer === null ? undefined : viewer.posts[viewer.index];
+  const viewerOpen = viewer !== null;
+  const viewerSitesKey = useMemo(() => {
+    if (viewer === null) return '';
+    return [...new Set(viewer.tasks.map((task) => task.site))].sort().join(',');
+  }, [viewer]);
 
-  const viewerTasks = useMemo(
-    () => filteredTasks.filter((task) => task.status === 'done'),
-    [filteredTasks]
+  // 打开查看器时同步本地收藏状态（各站点并行读 SQLite；不随翻页重复请求）
+  useEffect(() => {
+    if (!viewerOpen || viewerSitesKey === '') return;
+    const sites = viewerSitesKey.split(',') as DownloadTask['site'][];
+    const timer = window.setTimeout(() => {
+      void loadFavoritesForSites(sites);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loadFavoritesForSites, viewerOpen, viewerSitesKey]);
+
+  useEffect(() => {
+    return window.booru.onViewsUpdated(() => {
+      if (!viewerOpen || viewerSitesKey === '') return;
+      void loadFavoritesForSites(viewerSitesKey.split(',') as DownloadTask['site'][]);
+    });
+  }, [loadFavoritesForSites, viewerOpen, viewerSitesKey]);
+
+  const getViewerPreviewUrl = useCallback(
+    (post: Post): string | null => {
+      const task = viewerTaskByPostKey.get(taskPostLookupKey(post.site, post.id, post.fileUrl));
+      return task === undefined ? null : buildDownloadPreviewUrl(task.id, task.updatedAt);
+    },
+    [viewerTaskByPostKey]
   );
 
-  const viewerIndex = useMemo(() => {
-    if (viewerTaskId === null) return -1;
-    return viewerTasks.findIndex((task) => task.id === viewerTaskId);
-  }, [viewerTaskId, viewerTasks]);
+  const getViewerSampleUrl = useCallback(
+    (post: Post): string => {
+      const task = viewerTaskByPostKey.get(taskPostLookupKey(post.site, post.id, post.fileUrl));
+      return task === undefined
+        ? post.sampleUrl
+        : buildDownloadPreviewUrl(task.id, task.updatedAt, { full: true });
+    },
+    [viewerTaskByPostKey]
+  );
+
+  const handleViewerImageError = useCallback(
+    (post: Post): void => {
+      const task = viewerTaskByPostKey.get(taskPostLookupKey(post.site, post.id, post.fileUrl));
+      if (task !== undefined) handleMarkMissing(task.id);
+    },
+    [handleMarkMissing, viewerTaskByPostKey]
+  );
 
   const filterOptions = useMemo<readonly SegmentedControlOption<DownloadFilter>[]>(
     () => [
@@ -423,18 +578,22 @@ export function DownloadsPage(): ReactElement {
         />
       )}
 
-      {viewerIndex >= 0 ? (
-        <DownloadViewer
-          tasks={viewerTasks}
-          index={viewerIndex}
+      {viewer !== null && activeViewerPost !== undefined ? (
+        <DetailOverlay
+          source={viewer.source}
+          posts={viewer.posts}
+          index={viewer.index}
+          favorited={favoriteKeys.has(favoriteKey(activeViewerPost.site, activeViewerPost.id))}
+          onToggleFavorite={toggleFavorite}
           onIndexChange={(nextIndex) => {
-            const target = viewerTasks[nextIndex];
-            if (target !== undefined) setViewerTaskId(target.id);
+            setViewer((current) => (current === null ? null : { ...current, index: nextIndex }));
           }}
-          onClose={() => setViewerTaskId(null)}
-          onReveal={handleReveal}
-          onRedownload={(task) => handleAction(task, 'redownload')}
-          onFileMissing={handleMarkMissing}
+          onClose={() => {
+            setViewer(null);
+          }}
+          getPreviewUrl={getViewerPreviewUrl}
+          getSampleUrl={getViewerSampleUrl}
+          onImageError={handleViewerImageError}
         />
       ) : null}
 

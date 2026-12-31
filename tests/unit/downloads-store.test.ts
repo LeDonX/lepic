@@ -196,4 +196,66 @@ describeWithSqlite('下载任务存储（T-23 / 迁移 004）', () => {
       destPath: join(directory, 'new', 'yande', '1.jpg')
     });
   });
+
+  it('cachePostPreviews 写入快照后，list 会关联返回 previewUrl 与 postMeta', () => {
+    const store = createDownloadsStore(database);
+    store.create({
+      id: 'a',
+      site: 'yande',
+      postId: 99,
+      url: 'https://files.yande.re/image/99.png',
+      md5: 'abc',
+      destPath: join(directory, '99.png'),
+      bytesTotal: 1000,
+      now: NOW
+    });
+    store.cachePostPreviews?.([
+      {
+        site: 'yande',
+        id: 99,
+        md5: 'abc',
+        previewUrl: 'https://assets.yande.re/data/preview/99.jpg',
+        sampleUrl: 'https://files.yande.re/sample/99.jpg',
+        fileUrl: 'https://files.yande.re/image/99.png',
+        width: 1920,
+        height: 1080,
+        fileSize: 1000,
+        rating: 'safe',
+        score: 42,
+        tags: [{ name: 'sky', type: 'general' }],
+        createdAt: NOW,
+        source: 'https://example.com/art'
+      },
+      {
+        site: 'yande',
+        id: 100,
+        md5: 'def',
+        previewUrl: 'lepic-image://download/?id=evil',
+        sampleUrl: '',
+        fileUrl: 'https://files.yande.re/image/100.png',
+        width: 800,
+        height: 600,
+        fileSize: 500,
+        rating: 'safe',
+        score: 1,
+        tags: [],
+        createdAt: NOW
+      }
+    ]);
+
+    const task = store.get('a');
+    expect(task?.previewUrl).toBe('https://assets.yande.re/data/preview/99.jpg');
+    expect(task?.postMeta).toMatchObject({
+      width: 1920,
+      height: 1080,
+      rating: 'safe',
+      score: 42,
+      tags: [{ name: 'sky', type: 'general' }],
+      source: 'https://example.com/art'
+    });
+    const rawCount = database
+      .prepare('SELECT COUNT(*) AS count FROM posts WHERE post_id = 100')
+      .get() as { count: number };
+    expect(rawCount.count).toBe(0);
+  });
 });

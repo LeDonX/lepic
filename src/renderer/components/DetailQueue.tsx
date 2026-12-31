@@ -13,6 +13,8 @@ export interface DetailQueueProps {
   visible: boolean;
   /** 开合动画期间延迟挂载缩略图节点，避免争抢首帧 */
   active?: boolean;
+  /** 可选：覆盖队列缩略图 URL（下载页直接读本地缩略图） */
+  getPreviewUrl?(post: Post): string | null;
   onSelect(index: number): void;
 }
 
@@ -26,6 +28,7 @@ export function DetailQueue({
   index,
   visible,
   active = true,
+  getPreviewUrl,
   onSelect
 }: DetailQueueProps): ReactElement | null {
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -128,6 +131,12 @@ export function DetailQueue({
         {posts.slice(start, end).map((post, offset) => {
           const target = start + offset;
           const current = target === index;
+          const thumbUrl =
+            getPreviewUrl !== undefined
+              ? getPreviewUrl(post)
+              : post.previewUrl === ''
+                ? null
+                : post.previewUrl;
           return (
             <button
               key={`${post.site}-${post.id}`}
@@ -143,9 +152,9 @@ export function DetailQueue({
               }}
             >
               <span className={styles.queueThumb}>
-                {post.previewUrl === '' ? null : (
+                {thumbUrl === null ? null : (
                   <img
-                    src={post.previewUrl}
+                    src={thumbUrl}
                     alt=""
                     loading="lazy"
                     decoding="async"
